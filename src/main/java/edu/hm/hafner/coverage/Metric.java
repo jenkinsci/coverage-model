@@ -149,35 +149,35 @@ public enum Metric {
             "Warnings",
             Computation.SUM,
             MetricTendency.SMALLER_IS_BETTER,
-            MetricValueType.METRIC,
+            MetricValueType.FILE_METRIC,
             new IntegerFormatter()),
     BUGS(
             "Number of Bugs",
             "Bugs",
             Computation.SUM,
             MetricTendency.SMALLER_IS_BETTER,
-            MetricValueType.METRIC,
+            MetricValueType.FILE_METRIC,
             new IntegerFormatter()),
     ERRORS(
             "Number of Errors",
             "Errors",
             Computation.SUM,
             MetricTendency.SMALLER_IS_BETTER,
-            MetricValueType.METRIC,
+            MetricValueType.FILE_METRIC,
             new IntegerFormatter()),
     DUPLICATIONS(
             "Number of Duplications",
             "Duplications",
             Computation.SUM,
             MetricTendency.SMALLER_IS_BETTER,
-            MetricValueType.METRIC,
+            MetricValueType.FILE_METRIC,
             new IntegerFormatter()),
     VULNERABILITIES(
             "Number of Vulnerabilities",
             "Vulnerabilities",
             Computation.SUM,
             MetricTendency.SMALLER_IS_BETTER,
-            MetricValueType.METRIC,
+            MetricValueType.FILE_METRIC,
             new IntegerFormatter()),
 
     /** Metrics from git forensics. */
@@ -187,21 +187,21 @@ public enum Metric {
             "Authors",
             Computation.SUM,
             MetricTendency.SMALLER_IS_BETTER,
-            MetricValueType.METRIC,
+            MetricValueType.FILE_METRIC,
             new IntegerFormatter()),
     COMMITS(
             "Number of Commits",
             "Commits",
             Computation.SUM,
             MetricTendency.SMALLER_IS_BETTER,
-            MetricValueType.METRIC,
+            MetricValueType.FILE_METRIC,
             new IntegerFormatter()),
     CODE_CHURN(
             "Code Churn",
             "Code Churn",
             Computation.SUM,
             MetricTendency.SMALLER_IS_BETTER,
-            MetricValueType.METRIC,
+            MetricValueType.FILE_METRIC,
             new IntegerFormatter());
 
     /**
@@ -359,8 +359,8 @@ public enum Metric {
     /**
      * Returns the target nodes that provide the values for this metric in the tree spanned by the specified node. These
      * nodes are used to compute the maximum, minimum, or mean of the values: method metrics are provided by the
-     * methods, coverage values by the files (some parsers report the line coverage for files only), and all other
-     * metrics by the classes.
+     * methods, coverage values and file metrics by the files (some parsers report the line coverage for files only),
+     * and all other metrics by the classes.
      *
      * @param node the node to get the target nodes from
      * @return the target nodes
@@ -383,7 +383,7 @@ public enum Metric {
         if (getType() == MetricValueType.METHOD_METRIC) {
             return METHOD;
         }
-        if (isCoverage()) {
+        if (isCoverage() || getType() == MetricValueType.FILE_METRIC) {
             return FILE;
         }
         return CLASS;
@@ -507,7 +507,13 @@ public enum Metric {
         /** Software metrics for methods are represented by values of the type {@link Value}. */
         METHOD_METRIC,
         /** Software metrics for classes are represented by values of the type {@link Value}. */
-        CLASS_METRIC
+        CLASS_METRIC,
+        /**
+         * Software metrics for files are represented by values of the type {@link Value}. These metrics are typically
+         * reported by tools that know only the affected files (e.g., static analysis warnings or version control
+         * statistics), but they might be reported for classes or methods as well.
+         */
+        FILE_METRIC
     }
 
     /** Defines how the overall value of a metric is computed for a node that does not store a value of this metric. */
