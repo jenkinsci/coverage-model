@@ -37,13 +37,46 @@ final class FileNodeMerger {
     /** Merges the {@code source} file into the {@code target} file. */
     void merge() {
         var classes = target.getChildren();
+        var values = target.getValues();
 
         target.removeValues();
         target.removeChildren();
 
         mergeCounters();
         mergeClasses(classes);
+        mergeMetricValues(values);
         mergeMutations();
+    }
+
+    /**
+     * Merges the values of software metrics that are stored directly in the files (e.g., complexity, warnings, or
+     * authors). Coverage values are skipped since they are recomputed from the line counters.
+     *
+     * @param targetValues the values of the target before the merge
+     */
+    private void mergeMetricValues(final List<Value> targetValues) {
+        targetValues.stream().filter(FileNodeMerger::isMetricValue).forEach(target::addValue);
+        source.getValues().stream().filter(FileNodeMerger::isMetricValue).forEach(this::mergeMetricValue);
+    }
+
+    private static boolean isMetricValue(final Value value) {
+        return !value.getMetric().isCoverage();
+    }
+
+    private void mergeMetricValue(final Value sourceValue) {
+        var targetValue = Value.findValue(sourceValue.getMetric(), target.getValues());
+        if (targetValue.isPresent()) {
+            target.replaceValue(selectWorse(targetValue.get(), sourceValue));
+        } else {
+            target.addValue(sourceValue);
+        }
+    }
+
+    private static Value selectWorse(final Value targetValue, final Value sourceValue) {
+        if (sourceValue.getMetric().getTendency() == Metric.MetricTendency.SMALLER_IS_BETTER) {
+            return targetValue.max(sourceValue);
+        }
+        return targetValue.min(sourceValue);
     }
 
     /**
@@ -102,10 +135,8 @@ final class FileNodeMerger {
                 targetNode.addValue(sourceValue);
             } else if (COUNTER_METRICS.contains(metric)) {
                 targetNode.replaceValue(targetValue.get().max(sourceValue)); // covered by either report
-            } else if (metric.getTendency() == Metric.MetricTendency.SMALLER_IS_BETTER) {
-                targetNode.replaceValue(targetValue.get().max(sourceValue)); // worse value, as in Node
             } else {
-                targetNode.replaceValue(targetValue.get().min(sourceValue)); // worse value, as in Node
+                targetNode.replaceValue(selectWorse(targetValue.get(), sourceValue)); // worse value, as in Node
             }
         }
     }
@@ -162,10 +193,6 @@ final class FileNodeMerger {
         }
 
         setValues(lineCoverage, branchCoverage, mcdcPairCoverage, functionCallCoverage);
-
-        source.getValues().stream()
-                .filter(value -> value.getMetric() == Metric.CYCLOMATIC_COMPLEXITY)
-                .forEach(target::addValue);
     }
 
     private static CoverageBuilder createBuilder(final Metric metric) {
