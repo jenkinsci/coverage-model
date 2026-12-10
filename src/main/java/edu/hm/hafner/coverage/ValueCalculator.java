@@ -8,7 +8,8 @@ import java.util.stream.Stream;
 /**
  * Computes the values of the metrics for a tree of {@link Node nodes}. A value that is stored in a node is used as it
  * is. All other values are derived from the nodes of the subtree, depending on the {@link Metric.Computation
- * computation} of the metric and the requested {@link MetricAggregation aggregation}.
+ * computation} of the metric and the requested {@link MetricAggregation aggregation}. Metrics that count distinct
+ * elements (see {@link Metric.Computation#DISTINCT}) have no derived overall value.
  *
  * @author Ullrich Hafner
  */
@@ -104,6 +105,7 @@ final class ValueCalculator {
             case SUM -> sumValuesOfChildren(node, metric);
             case MEAN -> computeMeanOfTargetNodes(node, metric);
             case LINES_OF_CODE -> computeLinesOfCode(node).or(() -> sumValuesOfChildren(node, metric));
+            case DISTINCT -> Optional.empty();
         };
     }
 

@@ -3,6 +3,7 @@ package edu.hm.hafner.coverage;
 import static edu.hm.hafner.coverage.assertions.Assertions.assertThat;
 
 import edu.hm.hafner.coverage.Coverage.CoverageBuilder;
+import edu.hm.hafner.coverage.Metric.Computation;
 import edu.hm.hafner.coverage.Metric.MetricValueType;
 import java.util.Arrays;
 import java.util.stream.Stream;
@@ -24,6 +25,14 @@ class FileMetricTest {
         return Arrays.stream(Metric.values()).filter(metric -> metric.getType() == MetricValueType.FILE_METRIC);
     }
 
+    private static Stream<Metric> summableFileMetrics() {
+        return fileMetrics().filter(metric -> metric.getComputation() == Computation.SUM);
+    }
+
+    private static Stream<Metric> distinctFileMetrics() {
+        return fileMetrics().filter(metric -> metric.getComputation() == Computation.DISTINCT);
+    }
+
     @Test
     void shouldDefineFileMetrics() {
         assertThat(fileMetrics())
@@ -36,6 +45,7 @@ class FileMetricTest {
                         Metric.AUTHORS,
                         Metric.COMMITS,
                         Metric.CODE_CHURN);
+        assertThat(distinctFileMetrics()).containsExactly(Metric.AUTHORS, Metric.COMMITS);
     }
 
     @ParameterizedTest(name = "[{index}] {0}")
@@ -50,7 +60,7 @@ class FileMetricTest {
     }
 
     @ParameterizedTest(name = "[{index}] {0}")
-    @MethodSource("fileMetrics")
+    @MethodSource("summableFileMetrics")
     void shouldAggregateFileValuesAfterMergeWithCoverageTree(final Metric metric) {
         var module = createCoverageTree().merge(createFileMetricTree(metric, 3, 7));
 
@@ -72,7 +82,7 @@ class FileMetricTest {
     }
 
     @ParameterizedTest(name = "[{index}] {0}")
-    @MethodSource("fileMetrics")
+    @MethodSource("summableFileMetrics")
     void shouldAggregateClassValuesPerFile(final Metric metric) {
         var module = new ModuleNode("module");
         var packageNode = new PackageNode(PACKAGE);
@@ -90,6 +100,34 @@ class FileMetricTest {
         assertThat(module.getValue(metric)).contains(new Value(metric, 7));
         assertThat(module.getValue(metric, MetricAggregation.MAXIMUM)).contains(new Value(metric, 4));
         assertThat(module.getValue(metric, MetricAggregation.MINIMUM)).contains(new Value(metric, 3));
+    }
+
+    @ParameterizedTest(name = "[{index}] {0}")
+    @MethodSource("distinctFileMetrics")
+    void shouldNotSumDistinctElementsOfFiles(final Metric metric) {
+        var module = createCoverageTree().merge(createFileMetricTree(metric, 3, 7));
+
+        assertThat(module.getValue(metric)).isEmpty();
+        assertThat(module.getValue(metric, MetricAggregation.MAXIMUM)).contains(new Value(metric, 7));
+        assertThat(module.getValue(metric, MetricAggregation.MINIMUM)).contains(new Value(metric, 3));
+        assertThat(module.aggregateValues()).extracting(Value::getMetric).doesNotContain(metric);
+
+        var firstFile = module.findFile(PACKAGE + "/" + FIRST_FILE).orElseThrow();
+        assertThat(firstFile.getValue(metric)).contains(new Value(metric, 3));
+    }
+
+    @ParameterizedTest(name = "[{index}] {0}")
+    @MethodSource("distinctFileMetrics")
+    void shouldUseStoredValueOfDistinctElements(final Metric metric) {
+        var module = createFileMetricTree(metric, 3, 7);
+        module.addValue(new Value(metric, 8));
+
+        assertThat(module.getValue(metric)).contains(new Value(metric, 8));
+        assertThat(module.getValue(metric, MetricAggregation.MAXIMUM)).contains(new Value(metric, 7));
+        assertThat(module.getChildren())
+                .first()
+                .satisfies(
+                        packageNode -> assertThat(packageNode.getValue(metric)).isEmpty());
     }
 
     @ParameterizedTest(name = "[{index}] {0}")

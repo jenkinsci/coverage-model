@@ -14,8 +14,11 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 /** Verifies the aggregation of the values of all metrics using the available {@link MetricAggregation aggregations}. */
 class MetricAggregationConsistencyTest {
+    // Distinct elements (e.g., authors) are not derived from the values of the classes, see FileMetricTest
     private static Stream<Metric> aggregatedMetrics() {
-        return Arrays.stream(Metric.values()).filter(metric -> !metric.isContainer());
+        return Arrays.stream(Metric.values())
+                .filter(metric -> !metric.isContainer())
+                .filter(metric -> metric.getComputation() != Metric.Computation.DISTINCT);
     }
 
     private static Stream<Metric> containerMetrics() {
