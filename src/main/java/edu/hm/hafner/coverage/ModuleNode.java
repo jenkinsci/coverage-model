@@ -21,6 +21,9 @@ public final class ModuleNode extends Node {
     @Serial
     private static final long serialVersionUID = 2393265115219226404L;
 
+    /** The name of modules without a name, e.g., the results of parsers that do not support module names (PIT). */
+    public static final String UNNAMED = "-";
+
     @SuppressWarnings("serial")
     private final List<String> sources = new ArrayList<>();
 
@@ -36,6 +39,17 @@ public final class ModuleNode extends Node {
     @Override
     public Metric getMetric() {
         return Metric.MODULE;
+    }
+
+    /**
+     * Returns whether this module has no name. Parsers that do not support module names (e.g., PIT or Cobertura) use
+     * the name {@value #UNNAMED} for the root of their results. Such modules are merged into the named modules of other
+     * results (see {@link Node#merge(List)}).
+     *
+     * @return {@code true} if this module has no name, {@code false} otherwise
+     */
+    public boolean isUnnamed() {
+        return StringUtils.isBlank(getName()) || UNNAMED.equals(getName());
     }
 
     @Override

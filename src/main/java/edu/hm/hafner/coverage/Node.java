@@ -9,6 +9,7 @@ import java.io.Serial;
 import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -714,6 +715,13 @@ public abstract class Node implements Serializable {
      * Creates a new tree of merged {@link Node nodes} if all nodes have the same name and metric. If the nodes have
      * different names or metrics, then these nodes will be attached to a new {@link ContainerNode} node.
      *
+     * <p>Modules without a name (see {@link ModuleNode#isUnnamed()}) are merged into the named modules: parsers that do
+     * not support module names (e.g., PIT) would otherwise create a separate module next to the module of another
+     * parser (e.g., JaCoCo), so that every file would be contained twice. If there is exactly one named module, the
+     * unnamed modules are merged completely into this module. If there are several named modules, each package (or
+     * other child) of the unnamed modules is merged into the named module that contains the same package. Packages that
+     * cannot be assigned to exactly one module remain in an unnamed module.
+     *
      * @param nodes the nodes to merge
      * @return a new tree with the merged {@link Node nodes}
      */
@@ -727,12 +735,16 @@ public abstract class Node implements Serializable {
             return nodes.getFirst(); // No merge required
         }
 
-        Map<ImmutablePair<String, Metric>, ? extends List<Node>> grouped =
-                nodes.stream().collect(Collectors.groupingBy(n -> new ImmutablePair<>(n.getName(), n.getMetric())));
+        var mergedModules = mergeUnnamedModules(nodes);
+        if (mergedModules.size() == 1) {
+            return mergedModules.getFirst();
+        }
+
+        Map<ImmutablePair<String, Metric>, ? extends List<Node>> grouped = mergedModules.stream()
+                .collect(Collectors.groupingBy(n -> new ImmutablePair<>(n.getName(), n.getMetric())));
 
         if (grouped.size() == 1) {
-            return nodes.stream()
-                    .map(Node.class::cast)
+            return mergedModules.stream()
                     .reduce(Node::merge)
                     .orElseThrow(() -> new NoSuchElementException("No node found"));
         }
@@ -741,6 +753,77 @@ public abstract class Node implements Serializable {
             container.addChild(merge(matching));
         }
         return container;
+    }
+
+    private static List<Node> mergeUnnamedModules(final List<? extends Node> nodes) {
+        var unnamed = nodes.stream()
+                .filter(Node::isUnnamedModule)
+                .map(ModuleNode.class::cast)
+                .toList();
+        var named = nodes.stream()
+                .filter(node -> node.getMetric() == Metric.MODULE && !isUnnamedModule(node))
+                .toList();
+        if (unnamed.isEmpty() || named.isEmpty()) {
+            return List.copyOf(nodes);
+        }
+
+        // copies of the named modules, modules with the same name are merged first
+        Map<String, ModuleNode> modules = new LinkedHashMap<>();
+        named.stream()
+                .collect(Collectors.groupingBy(Node::getName, LinkedHashMap::new, Collectors.toList()))
+                .forEach((name, sameName) ->
+                        modules.put(name, (ModuleNode) merge(sameName).copyTree()));
+
+        var remaining = new ModuleNode(ModuleNode.UNNAMED);
+        for (ModuleNode module : unnamed) {
+            for (Node child : module.getChildren()) {
+                Node target = findTargetModule(child, modules.values()).orElse(remaining);
+                target.mergeChild(child);
+            }
+            if (modules.size() == 1) {
+                var single = modules.values().iterator().next();
+                Node target = single; // private methods of Node are not visible for a ModuleNode reference
+                target.mergeValues(module);
+                module.getSourceFolders().forEach(single::addSource);
+            }
+        }
+
+        List<Node> result = new ArrayList<>(modules.values());
+        if (remaining.hasChildren()) {
+            result.add(remaining);
+        }
+        nodes.stream().filter(node -> node.getMetric() != Metric.MODULE).forEach(result::add);
+        return result;
+    }
+
+    private static boolean isUnnamedModule(final Node node) {
+        return node instanceof ModuleNode module && module.isUnnamed();
+    }
+
+    // The single named module, or the only named module that contains a child with the same ID
+    private static Optional<ModuleNode> findTargetModule(final Node child, final Collection<ModuleNode> modules) {
+        if (modules.size() == 1) {
+            return Optional.of(modules.iterator().next());
+        }
+        var candidates = modules.stream()
+                .filter(module ->
+                        module.getChildren().stream().anyMatch(c -> c.getId().equals(child.getId())))
+                .toList();
+        if (candidates.size() == 1) {
+            return Optional.of(candidates.getFirst());
+        }
+        return Optional.empty();
+    }
+
+    private void mergeChild(final Node otherChild) {
+        var existingChild = getChildren().stream()
+                .filter(c -> c.getId().equals(otherChild.getId()))
+                .findFirst();
+        if (existingChild.isPresent()) {
+            existingChild.get().mergeNode(otherChild);
+        } else {
+            addChild(otherChild.copyTree());
+        }
     }
 
     /**
@@ -782,16 +865,7 @@ public abstract class Node implements Serializable {
 
         mergeValues(other);
 
-        other.getChildren().forEach(otherChild -> {
-            Optional<Node> existingChild = getChildren().stream()
-                    .filter(c -> c.getId().equals(otherChild.getId()))
-                    .findFirst();
-            if (existingChild.isPresent()) {
-                existingChild.get().mergeNode(otherChild);
-            } else {
-                addChild(otherChild.copyTree());
-            }
-        });
+        other.getChildren().forEach(this::mergeChild);
     }
 
     /**
