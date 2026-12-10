@@ -44,7 +44,7 @@
 
   <properties>
     <scmTag>HEAD</scmTag>
-    <revision>0.88.0</revision>
+    <revision>1.0.0</revision>
     <changelist>-SNAPSHOT</changelist>
     <previousVersion>0.87.0</previousVersion>
 
