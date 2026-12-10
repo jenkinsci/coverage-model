@@ -24,7 +24,7 @@ import org.apache.commons.lang3.StringUtils;
  * @author Ullrich Hafner
  */
 @SuppressWarnings("checkstyle:ClassDataAbstractionCoupling")
-public class ParserRegistry {
+public final class ParserRegistry {
     /** Supported parsers. */
     public enum CoverageParserType {
         COBERTURA,

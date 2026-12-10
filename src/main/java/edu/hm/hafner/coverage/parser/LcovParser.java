@@ -21,7 +21,7 @@ import java.util.TreeMap;
 import org.apache.commons.lang3.tuple.MutablePair;
 
 /** A parser for LCOV coverage reports. */
-public class LcovParser extends CoverageParser {
+public final class LcovParser extends CoverageParser {
     @Serial
     private static final long serialVersionUID = 1L;
 

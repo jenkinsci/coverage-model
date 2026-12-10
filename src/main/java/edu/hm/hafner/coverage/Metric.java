@@ -429,7 +429,7 @@ public enum Metric {
      * @param value the value to format
      * @return the formatted mean value
      */
-    public String formatRounded(final Locale locale, final double value) {
+    String formatRounded(final Locale locale, final double value) {
         return formatter.formatRounded(locale, value);
     }
 

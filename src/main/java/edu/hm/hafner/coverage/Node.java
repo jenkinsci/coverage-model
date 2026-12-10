@@ -20,6 +20,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.function.Function;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.apache.commons.io.FilenameUtils;
@@ -33,7 +34,8 @@ import org.apache.commons.lang3.tuple.ImmutablePair;
  */
 @SuppressWarnings({"PMD.GodClass", "PMD.ExcessivePublicCount", "PMD.CyclomaticComplexity", "PMD.CouplingBetweenObjects"
 })
-public abstract class Node implements Serializable {
+public abstract sealed class Node implements Serializable
+        permits ClassNode, ContainerNode, FileNode, MethodNode, ModuleNode, PackageNode {
     @Serial
     private static final long serialVersionUID = -6608885640271135273L;
 
@@ -58,7 +60,7 @@ public abstract class Node implements Serializable {
      *
      * @param name the human-readable name of the node
      */
-    protected Node(final String name) {
+    Node(final String name) {
         this.name = name;
     }
 
@@ -179,7 +181,7 @@ public abstract class Node implements Serializable {
     }
 
     @SuppressWarnings("PMD.NullAssignment") // remove link to parent
-    protected void removeChild(final Node child) {
+    void removeChild(final Node child) {
         Ensure.that(children.contains(child)).isTrue("The node %s is not a child of this node %s", child, this);
 
         children.remove(child);
@@ -257,7 +259,7 @@ public abstract class Node implements Serializable {
      *
      * @return {@code true} if this node has a parent node, {@code false} if it is the root of the hierarchy
      */
-    public boolean hasParent() {
+    boolean hasParent() {
         return !isRoot();
     }
 
@@ -296,7 +298,7 @@ public abstract class Node implements Serializable {
         values.add(value);
     }
 
-    protected void addAllValues(final Collection<? extends Value> additionalValues) {
+    void addAllValues(final Collection<? extends Value> additionalValues) {
         additionalValues.forEach(this::addValue);
     }
 
@@ -600,37 +602,19 @@ public abstract class Node implements Serializable {
      * @return the root node of the copied tree
      */
     public Node copyTree() {
-        return copyTree(null);
+        return copyTree(node -> true);
     }
 
     /**
-     * Creates a deep copy of the tree with the specified {@link Node} as root.
+     * Creates a deep copy of the tree with this as a root node. Only the children that match the specified filter are
+     * copied.
      *
-     * @param copiedParent The root node
-     * @return the copied tree
+     * @param filter the filter to apply to the children
+     * @return the root node of the copied tree
      */
-    public Node copyTree(@CheckForNull final Node copiedParent) {
-        return copyTree(copiedParent, f -> true);
-    }
-
-    /**
-     * Creates a deep copy of the tree with the specified {@link Node} as root.
-     *
-     * @param copiedParent The root node
-     * @param filter the filter to apply to the tree
-     * @return the copied tree
-     */
-    public Node copyTree(@CheckForNull final Node copiedParent, final Function<Node, Boolean> filter) {
+    Node copyTree(final Predicate<Node> filter) {
         var copy = copyNode();
-
-        if (copiedParent != null) {
-            copy.setParent(copiedParent);
-        }
-        getChildren().stream()
-                .filter(filter::apply)
-                .map(node -> node.copyTree(this, filter))
-                .forEach(copy::addChild);
-
+        getChildren().stream().filter(filter).map(node -> node.copyTree(filter)).forEach(copy::addChild);
         return copy;
     }
 
@@ -642,10 +626,10 @@ public abstract class Node implements Serializable {
      * @return the copied tree
      */
     public Node filterByFileNames(final Collection<String> fileNames) {
-        return copyTree(null, node -> node.filterByRelativePath(fileNames));
+        return copyTree(node -> node.filterByRelativePath(fileNames));
     }
 
-    protected boolean filterByRelativePath(final Collection<String> fileNames) {
+    boolean filterByRelativePath(final Collection<String> fileNames) {
         return true;
     }
 
@@ -656,7 +640,7 @@ public abstract class Node implements Serializable {
      *
      * @return the copied node
      */
-    public final Node copyNode() {
+    final Node copyNode() {
         var copy = copy();
         getValues().forEach(copy::addValue);
         return copy;
@@ -862,7 +846,7 @@ public abstract class Node implements Serializable {
         }
     }
 
-    protected void mergeNode(final Node other) {
+    void mergeNode(final Node other) {
         ensureSameMetric(other);
 
         mergeValues(other);
@@ -949,7 +933,7 @@ public abstract class Node implements Serializable {
         return filterTreeByModifiedLines(changes).orElse(copy());
     }
 
-    protected Optional<Node> filterTreeByModifiedLines(final ChangeSet changes) {
+    Optional<Node> filterTreeByModifiedLines(final ChangeSet changes) {
         return filterTreeByMapping(node -> node.filterTreeByModifiedLines(changes));
     }
 
@@ -966,7 +950,7 @@ public abstract class Node implements Serializable {
         return filterTreeByModifiedFiles(changes).orElse(copy());
     }
 
-    protected Optional<Node> filterTreeByModifiedFiles(final ChangeSet changes) {
+    Optional<Node> filterTreeByModifiedFiles(final ChangeSet changes) {
         return filterTreeByMapping(node -> node.filterTreeByModifiedFiles(changes));
     }
 
@@ -981,7 +965,7 @@ public abstract class Node implements Serializable {
         return filterTreeByIndirectChanges(changes).orElse(copy());
     }
 
-    protected Optional<Node> filterTreeByIndirectChanges(final ChangeSet changes) {
+    Optional<Node> filterTreeByIndirectChanges(final ChangeSet changes) {
         return filterTreeByMapping(node -> node.filterTreeByIndirectChanges(changes));
     }
 

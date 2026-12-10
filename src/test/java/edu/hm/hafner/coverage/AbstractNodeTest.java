@@ -71,7 +71,7 @@ abstract class AbstractNodeTest extends SerializableTest<Node> {
                 .hasNoChildren()
                 .doesNotHaveChildren()
                 .isRoot()
-                .doesNotHaveParent()
+                .isRoot()
                 .hasParentName(Node.ROOT);
         assertThat(node.aggregateValues()).containsExactlyElementsOf(createMetricDistributionWithCovered(1));
 

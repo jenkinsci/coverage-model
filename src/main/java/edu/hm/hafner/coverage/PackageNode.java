@@ -1,6 +1,5 @@
 package edu.hm.hafner.coverage;
 
-import edu.umd.cs.findbugs.annotations.CheckForNull;
 import java.io.Serial;
 import org.apache.commons.lang3.StringUtils;
 
@@ -18,9 +17,9 @@ public final class PackageNode extends Node {
      * namespaces.
      *
      * @param name the package name to normalize
-     * @return the normalized name or "-" if the name is empty or {@code null}
+     * @return the normalized name or "-" if the name is empty
      */
-    public static String normalizePackageName(@CheckForNull final String name) {
+    static String normalizePackageName(final String name) {
         if (StringUtils.isNotBlank(name)) {
             return StringUtils.replaceEach(name, new String[] {"/", "\\"}, new String[] {".", "."});
         } else {
@@ -33,7 +32,7 @@ public final class PackageNode extends Node {
      *
      * @param name the human-readable name of the node, see {@link #normalizePackageName(String)}
      */
-    public PackageNode(@CheckForNull final String name) {
+    public PackageNode(final String name) {
         super(normalizePackageName(name));
     }
 

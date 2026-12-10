@@ -130,7 +130,7 @@ class NodeTest {
     void shouldHandleNonExistingParent() {
         var root = new ModuleNode("Root");
 
-        assertThat(root).doesNotHaveParent();
+        assertThat(root).isRoot();
         assertThatExceptionOfType(NoSuchElementException.class)
                 .isThrownBy(root::getParent)
                 .withMessage("Parent is not set");
@@ -308,27 +308,18 @@ class NodeTest {
     }
 
     @Test
-    void shouldDeepCopyNodeTreeWithSpecifiedNodeAsParent() {
-        var node = new ModuleNode("Node");
-        var childNode = new FileNode("childNode", "path");
-        var valueOne = new CoverageBuilder()
-                .withMetric(LINE)
-                .withCovered(1)
-                .withMissed(0)
-                .build();
-        var valueTwo = new CoverageBuilder()
-                .withMetric(LINE)
-                .withCovered(0)
-                .withMissed(1)
-                .build();
-        var newParent = new ModuleNode("parent");
+    void shouldCopyTreeWithoutParent() {
+        var parent = new ModuleNode("parent");
+        var node = new PackageNode("Node");
+        parent.addChild(node);
+        node.addChild(new FileNode("childNode", "path"));
 
-        node.addValue(valueOne);
-        node.addChild(childNode);
-        childNode.addValue(valueTwo);
-        var copiedNode = node.copyTree(newParent);
+        var copiedNode = node.copyTree();
 
-        assertThat(copiedNode).hasParent(newParent);
+        assertThat(copiedNode).isRoot();
+        assertThat(copiedNode.getChildren())
+                .singleElement()
+                .satisfies(child -> assertThat(child).isNotRoot());
     }
 
     @Test
@@ -505,7 +496,7 @@ class NodeTest {
     void shouldFilterByFile() {
         var tree = createTreeWithoutCoverage();
 
-        var filtered = tree.copyTree(null, this::file);
+        var filtered = tree.copyTree(this::file);
 
         assertThat(filtered.getFiles()).hasSize(1).first().asString().contains(COVERED_FILE);
     }

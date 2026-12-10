@@ -147,12 +147,7 @@ class VectorCastParserTest extends AbstractParserTest {
                 .hasMissed(0)
                 .hasTotal(1);
 
-        assertThat(tree)
-                .hasName("-")
-                .doesNotHaveParent()
-                .isRoot()
-                .hasMetric(MODULE)
-                .hasParentName("^");
+        assertThat(tree).hasName("-").isRoot().isRoot().hasMetric(MODULE).hasParentName("^");
     }
 
     private void verifyMcdcFccEncryptFileNode(final Node root) {

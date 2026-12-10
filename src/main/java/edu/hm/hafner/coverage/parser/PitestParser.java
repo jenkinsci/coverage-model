@@ -21,7 +21,7 @@ import org.apache.commons.lang3.StringUtils;
  * @author Ullrich Hafner
  */
 @SuppressWarnings("checkstyle:ClassDataAbstractionCoupling")
-public class PitestParser extends CoverageParser {
+public final class PitestParser extends CoverageParser {
     @Serial
     private static final long serialVersionUID = 3449160972709724274L;
 

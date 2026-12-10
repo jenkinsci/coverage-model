@@ -24,7 +24,7 @@ import javax.xml.stream.events.StartElement;
 
 /** Clover parser that parses coverage clover generated coverage files. */
 @SuppressWarnings({"PMD.GodClass", "PMD.AvoidDeeplyNestedIfStmts"})
-public class CloverParser extends CoverageParser {
+public final class CloverParser extends CoverageParser {
     @Serial
     private static final long serialVersionUID = -1903059983931698657L;
 

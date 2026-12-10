@@ -26,7 +26,7 @@ import javax.xml.stream.events.StartElement;
  *
  * @author Maximilian Waidelich
  */
-public class MetricsParser extends CoverageParser {
+public final class MetricsParser extends CoverageParser {
     @Serial
     private static final long serialVersionUID = -4461747681863455621L;
 

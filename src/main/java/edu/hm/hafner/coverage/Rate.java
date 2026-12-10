@@ -10,7 +10,7 @@ import org.apache.commons.lang3.math.Fraction;
  *
  * @author Ullrich Hafner
  */
-public class Rate extends Value {
+public final class Rate extends Value {
     @Serial
     private static final long serialVersionUID = 7814954290956727708L;
 
@@ -135,7 +135,7 @@ public class Rate extends Value {
     }
 
     @Override
-    protected String serializeValue() {
+    String serializeValue() {
         return PERCENTAGE + super.serializeValue();
     }
 }

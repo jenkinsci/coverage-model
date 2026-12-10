@@ -18,7 +18,7 @@ import javax.xml.stream.events.XMLEvent;
  * @author Valentin Delaye
  */
 @SuppressWarnings("checkstyle:ClassDataAbstractionCoupling")
-public class NunitParser extends AbstractTestParser {
+public final class NunitParser extends AbstractTestParser {
     @Serial
     private static final long serialVersionUID = -5468593789018138107L;
 

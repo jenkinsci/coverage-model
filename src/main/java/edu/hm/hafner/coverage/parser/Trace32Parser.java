@@ -29,7 +29,7 @@ import javax.xml.stream.events.XMLEvent;
  * @author Igor Miksza
  */
 @SuppressWarnings("PMD.GodClass")
-public class Trace32Parser extends CoverageParser {
+public final class Trace32Parser extends CoverageParser {
     @Serial
     private static final long serialVersionUID = 1L;
 

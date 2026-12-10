@@ -29,7 +29,7 @@ import tools.jackson.databind.ObjectMapper;
  * @see <a href="https://stryker-mutator.io/">Stryker Mutation</a>
  */
 @SuppressWarnings("checkstyle:ClassDataAbstractionCoupling")
-public class StrykerParser extends CoverageParser {
+public final class StrykerParser extends CoverageParser {
     @Serial
     private static final long serialVersionUID = -4820577291584190652L;
 
