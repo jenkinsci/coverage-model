@@ -756,10 +756,12 @@ public abstract class Node implements Serializable {
     }
 
     private static List<Node> mergeUnnamedModules(final List<? extends Node> nodes) {
-        var unnamed = nodes.stream()
-                .filter(Node::isUnnamedModule)
-                .map(ModuleNode.class::cast)
-                .toList();
+        List<ModuleNode> unnamed = new ArrayList<>();
+        for (Node node : nodes) {
+            if (node instanceof ModuleNode module && module.isUnnamed()) {
+                unnamed.add(module);
+            }
+        }
         var named = nodes.stream()
                 .filter(node -> node.getMetric() == Metric.MODULE && !isUnnamedModule(node))
                 .toList();
