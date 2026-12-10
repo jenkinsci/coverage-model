@@ -41,6 +41,40 @@ class PitestParserTest extends AbstractParserTest {
         return "pit";
     }
 
+    private static List<String> getPaths(final Node tree) {
+        return tree.getAllFileNodes().stream().map(FileNode::getRelativePath).toList();
+    }
+
+    @Test
+    void shouldMergeMutationsIntoModuleOfJacocoReport() {
+        var jacoco = readReport("/edu/hm/hafner/coverage/parser/jacoco/jacoco-codingstyle.xml", new JacocoParser());
+        var pit = readReport("mutations-codingstyle.xml");
+
+        assertThat(pit).hasName("-");
+
+        var merged = Node.merge(List.of(jacoco, pit));
+
+        assertThat(merged).hasName(jacoco.getName()).hasMetric(MODULE);
+        assertThat(merged.getAllFileNodes())
+                .extracting(FileNode::getRelativePath)
+                .doesNotHaveDuplicates()
+                .as("the PIT report is from a newer version of the project with additional files")
+                .containsAll(getPaths(jacoco))
+                .containsAll(getPaths(pit))
+                .hasSize(13);
+        // Both reports contain line coverage, but from different versions of the project: so only check
+        // that the file contains the coverage of JaCoCo and the mutations of PIT in the same node
+        assertThat(merged.findFile("edu/hm/hafner/util/Ensure.java")).hasValueSatisfying(file -> {
+            assertThat(file.getValue(LINE)).isPresent();
+            assertThat(file.getValue(BRANCH)).isPresent();
+            assertThat(file.getValue(MUTATION))
+                    .isPresent()
+                    .isEqualTo(
+                            pit.findFile(file.getRelativePath()).orElseThrow().getValue(MUTATION));
+        });
+        assertThat(merged.getValue(MUTATION)).isEqualTo(pit.getValue(MUTATION));
+    }
+
     @Test
     void shouldReadAllMutationProperties() {
         var tree = readReport("mutation.xml");

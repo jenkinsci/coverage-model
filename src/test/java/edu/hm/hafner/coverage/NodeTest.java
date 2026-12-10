@@ -899,6 +899,88 @@ class NodeTest {
     }
 
     @Test
+    void shouldMergeUnnamedModuleIntoSingleNamedModule() {
+        var named = createModule("project", "edu.hm.a", "A.java");
+        named.addSource("src/main/java");
+        var unnamed = createModule(ModuleNode.UNNAMED, "edu.hm.a", "A.java");
+        unnamed.getAllFileNodes().getFirst().addValue(new Value(LOC, 10));
+        var unnamedOther = createModule("", "edu.hm.b", "B.java");
+
+        var merged = Node.merge(List.of(unnamed, named, unnamedOther));
+
+        assertThat(merged).isInstanceOfSatisfying(ModuleNode.class, module -> {
+            assertThat(module).hasName("project").hasOnlySourceFolders("src/main/java");
+            assertThat(module.getChildren()).extracting(Node::getName).containsExactly("edu.hm.a", "edu.hm.b");
+        });
+        assertThat(merged.getAllFileNodes()).hasSize(2);
+        assertThat(merged.findFile("edu/hm/a/A.java"))
+                .hasValueSatisfying(file -> assertThat(file.getValue(LOC)).contains(new Value(LOC, 10)));
+        assertThat(named.getChildren()).as("original tree is not modified").hasSize(1);
+        assertThat(named.getAllFileNodes().getFirst().getValue(LOC)).isEmpty();
+    }
+
+    @Test
+    void shouldAssignPackagesOfUnnamedModuleToNamedModules() {
+        var first = createModule("module-a", "edu.hm.a", "A.java");
+        var second = createModule("module-b", "edu.hm.b", "B.java");
+        var unnamed = createModule(ModuleNode.UNNAMED, "edu.hm.a", "A.java");
+        unnamed.addChild(createPackage("edu.hm.b", "B.java"));
+        unnamed.addChild(createPackage("edu.hm.c", "C.java"));
+
+        var merged = Node.merge(List.of(first, second, unnamed));
+
+        assertThat(merged).hasName("Container").hasMetric(CONTAINER);
+        assertThat(merged.getChildren())
+                .extracting(Node::getName)
+                .containsExactlyInAnyOrder("module-a", "module-b", "-");
+        assertThat(merged.getChildren())
+                .allSatisfy(module -> assertThat(module.getAllFileNodes()).hasSize(1));
+        assertThat(merged.getChildren())
+                .filteredOn(module -> module.getName().equals(ModuleNode.UNNAMED))
+                .singleElement()
+                .satisfies(module -> assertThat(module.getChildren())
+                        .extracting(Node::getName)
+                        .as("packages that are not contained in a named module remain in an unnamed module")
+                        .containsExactly("edu.hm.c"));
+    }
+
+    @Test
+    void shouldKeepPackageInUnnamedModuleIfSeveralModulesContainIt() {
+        var first = createModule("module-a", "edu.hm.a", "A.java");
+        var second = createModule("module-b", "edu.hm.a", "B.java");
+        var unnamed = createModule(ModuleNode.UNNAMED, "edu.hm.a", "A.java");
+
+        var merged = Node.merge(List.of(first, second, unnamed));
+
+        assertThat(merged.getChildren())
+                .extracting(Node::getName)
+                .containsExactlyInAnyOrder("module-a", "module-b", "-");
+    }
+
+    @Test
+    void shouldNotMergeUnnamedModulesWithoutNamedModule() {
+        var unnamed = createModule(ModuleNode.UNNAMED, "edu.hm.a", "A.java");
+        var other = createModule(ModuleNode.UNNAMED, "edu.hm.b", "B.java");
+
+        var merged = Node.merge(List.of(unnamed, other));
+
+        assertThat(merged).hasName(ModuleNode.UNNAMED).hasMetric(MODULE);
+        assertThat(merged.getAllFileNodes()).hasSize(2);
+    }
+
+    private static ModuleNode createModule(final String name, final String packageName, final String fileName) {
+        var module = new ModuleNode(name);
+        module.addChild(createPackage(packageName, fileName));
+        return module;
+    }
+
+    private static PackageNode createPackage(final String packageName, final String fileName) {
+        var packageNode = new PackageNode(packageName);
+        packageNode.addChild(new FileNode(fileName, packageName.replace('.', '/') + "/" + fileName));
+        return packageNode;
+    }
+
+    @Test
     void shouldGetAllNodesOfTypeInTree() {
         var tree = createTreeWithoutCoverage();
         var coveredMethod = new MethodNode("coveredMethod", "signature");
