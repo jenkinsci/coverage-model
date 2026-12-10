@@ -185,14 +185,14 @@ public enum Metric {
     AUTHORS(
             "Different Authors",
             "Authors",
-            Computation.SUM,
+            Computation.DISTINCT,
             MetricTendency.SMALLER_IS_BETTER,
             MetricValueType.FILE_METRIC,
             new IntegerFormatter()),
     COMMITS(
             "Number of Commits",
             "Commits",
-            Computation.SUM,
+            Computation.DISTINCT,
             MetricTendency.SMALLER_IS_BETTER,
             MetricValueType.FILE_METRIC,
             new IntegerFormatter()),
@@ -525,7 +525,13 @@ public enum Metric {
         /** The mean of the values of all target nodes, used for percentages without the underlying parts. */
         MEAN,
         /** The total number of lines of the line coverage, otherwise the sum of the values of all children. */
-        LINES_OF_CODE
+        LINES_OF_CODE,
+        /**
+         * The number of distinct elements, e.g., the authors of the changed files. An element is part of the values of
+         * several children, so the value cannot be derived from the children: only values that are stored in a node are
+         * used, e.g., the number of authors of a file or of the whole repository.
+         */
+        DISTINCT
     }
 
     private abstract static class MetricFormatter implements Serializable {
