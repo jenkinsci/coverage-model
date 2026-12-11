@@ -104,7 +104,7 @@ final class ValueCalculator {
             case CONTAINER -> computeContainerCoverage(node, metric);
             case SUM -> sumValuesOfChildren(node, metric);
             case MEAN -> computeMeanOfTargetNodes(node, metric);
-            case LINES_OF_CODE -> computeLinesOfCode(node).or(() -> sumValuesOfChildren(node, metric));
+            case LINES_OF_CODE -> computeLinesOfCode(node);
             case DISTINCT -> Optional.empty();
         };
     }
@@ -121,8 +121,27 @@ final class ValueCalculator {
         return targetValues.stream().reduce(Value::add).map(sum -> sum.divide(targetValues.size()));
     }
 
+    /**
+     * Computes the lines of code of the subtree. If a node of the subtree stores the lines of code (e.g., the software
+     * metrics of a file), then the values of the children are summed up, so that these stored values are not hidden by
+     * the line coverage of the subtree. Otherwise, the lines of code are the total number of lines of the line
+     * coverage.
+     *
+     * @param node the root of the subtree
+     * @return the lines of code or an empty result if the subtree contains neither lines of code nor line coverage
+     */
     private Optional<Value> computeLinesOfCode(final Node node) {
-        return computeOverallValue(node, Metric.LINE).map(this::getTotalLines);
+        if (hasStoredLinesOfCode(node)) {
+            return sumValuesOfChildren(node, Metric.LOC);
+        }
+        return computeOverallValue(node, Metric.LINE)
+                .map(this::getTotalLines)
+                .or(() -> sumValuesOfChildren(node, Metric.LOC));
+    }
+
+    private boolean hasStoredLinesOfCode(final Node node) {
+        return node.getChildren().stream()
+                .anyMatch(child -> getStoredValue(child, Metric.LOC).isPresent() || hasStoredLinesOfCode(child));
     }
 
     private Value getTotalLines(final Value lineCoverage) {
