@@ -350,6 +350,40 @@ class ValueCalculatorTest {
                 .isEmpty();
     }
 
+    @Test
+    void shouldComputeLinesOfCodeFromLineCoverage() {
+        var packageNode = new PackageNode("com.example");
+        packageNode.addChild(createFileWithLineCoverage("First.java", 3, 1));
+        packageNode.addChild(createFileWithLineCoverage("Second.java", 5, 1));
+
+        assertThat(packageNode.getValue(LOC)).contains(new Value(LOC, 10));
+    }
+
+    @Test
+    void shouldPreferStoredLinesOfCodeOverLineCoverage() {
+        var withMetrics = createFileWithLineCoverage("First.java", 3, 1);
+        withMetrics.addValue(new Value(LOC, 100)); // e.g., the software metrics count comments and blank lines as well
+        var packageNode = new PackageNode("com.example");
+        packageNode.addChild(withMetrics);
+        packageNode.addChild(createFileWithLineCoverage("Second.java", 5, 1));
+        var module = new ModuleNode("module");
+        module.addChild(packageNode);
+
+        assertThat(packageNode.getValue(LOC)).contains(new Value(LOC, 106));
+        assertThat(module.getValue(LOC)).contains(new Value(LOC, 106));
+        assertThat(withMetrics.getValue(LOC)).contains(new Value(LOC, 100));
+    }
+
+    private static FileNode createFileWithLineCoverage(final String name, final int covered, final int missed) {
+        var file = new FileNode(name, "com/example/" + name);
+        file.addValue(new Coverage.CoverageBuilder()
+                .withMetric(LINE)
+                .withCovered(covered)
+                .withMissed(missed)
+                .build());
+        return file;
+    }
+
     private static FileNode createFileWithComplexity(final String name, final int complexity) {
         var file = new FileNode(name, "com/example/" + name);
         file.addValue(new Value(CYCLOMATIC_COMPLEXITY, complexity));

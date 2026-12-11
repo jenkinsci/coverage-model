@@ -524,7 +524,10 @@ public enum Metric {
         SUM,
         /** The mean of the values of all target nodes, used for percentages without the underlying parts. */
         MEAN,
-        /** The total number of lines of the line coverage, otherwise the sum of the values of all children. */
+        /**
+         * The sum of the values of all children if a node of the subtree stores the lines of code, otherwise the total
+         * number of lines of the line coverage.
+         */
         LINES_OF_CODE,
         /**
          * The number of distinct elements, e.g., the authors of the changed files. An element is part of the values of
