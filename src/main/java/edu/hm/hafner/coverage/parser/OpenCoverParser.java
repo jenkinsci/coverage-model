@@ -30,7 +30,7 @@ import org.apache.commons.lang3.tuple.Pair;
 
 /** A parser which parses reports made by OpenCover into a Java Object Model. */
 @SuppressWarnings({"checkstyle:ClassDataAbstractionCoupling", "PMD.GodClass"})
-public class OpenCoverParser extends CoverageParser {
+public final class OpenCoverParser extends CoverageParser {
     @Serial
     private static final long serialVersionUID = -4819428317255612971L;
 

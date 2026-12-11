@@ -134,7 +134,7 @@ public final class Percentage implements Serializable {
      *
      * @return the coverage percentage
      */
-    public int toInt() {
+    int toInt() {
         var value = Math.round(items * 100.0f / total);
         if (value == 100 && isNotPerfect()) {
             return ALMOST_PERFECT_INTEGER;
@@ -186,7 +186,7 @@ public final class Percentage implements Serializable {
      * @param locale the used locale
      * @return the formatted delta percentage as plain text with a leading sign
      */
-    public String formatDeltaPercentage(final Locale locale) {
+    String formatDeltaPercentage(final Locale locale) {
         return String.format(locale, "%+.2f%%", toDouble());
     }
 
@@ -222,7 +222,7 @@ public final class Percentage implements Serializable {
      *
      * @return a string representation for this {@link Percentage}
      */
-    public String serializeToString() {
+    String serializeToString() {
         return String.format(Locale.ENGLISH, "%d/%d", getItems(), getTotal());
     }
 

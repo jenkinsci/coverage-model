@@ -58,7 +58,7 @@ class OpenCoverParserTest extends AbstractParserTest {
                 .hasValueSatisfying(node -> assertThat(node)
                         .hasName("-")
                         .hasParentName("-.MyLogging")
-                        .hasParent()
+                        .isNotRoot()
                         .isNotRoot());
         var fileName = "MyLogging.FancyClass.cs";
         assertThat(tree.find(FILE, fileName))
@@ -66,7 +66,7 @@ class OpenCoverParserTest extends AbstractParserTest {
                 .hasValueSatisfying(node -> assertThat(node)
                         .hasName(fileName)
                         .hasParentName("-")
-                        .hasParent()
+                        .isNotRoot()
                         .isNotRoot());
     }
 

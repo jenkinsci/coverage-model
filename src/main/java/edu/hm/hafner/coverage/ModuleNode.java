@@ -48,7 +48,7 @@ public final class ModuleNode extends Node {
      *
      * @return {@code true} if this module has no name, {@code false} otherwise
      */
-    public boolean isUnnamed() {
+    boolean isUnnamed() {
         return StringUtils.isBlank(getName()) || UNNAMED.equals(getName());
     }
 

@@ -433,7 +433,7 @@ class JacocoParserTest extends AbstractParserTest {
                 .hasSize(1)
                 .element(0)
                 .satisfies(packageNode ->
-                        assertThat(packageNode).hasName("edu").hasParent().hasParentName(PROJECT_NAME));
+                        assertThat(packageNode).hasName("edu").isNotRoot().hasParentName(PROJECT_NAME));
     }
 
     @Test
@@ -446,7 +446,7 @@ class JacocoParserTest extends AbstractParserTest {
                 .hasValueSatisfying(node -> assertThat(node)
                         .hasName(fileName)
                         .hasParentName("edu.hm.hafner.util")
-                        .hasParent()
+                        .isNotRoot()
                         .isNotRoot());
 
         tree.splitPackages();
@@ -455,7 +455,7 @@ class JacocoParserTest extends AbstractParserTest {
                 .hasValueSatisfying(node -> assertThat(node)
                         .hasName(fileName)
                         .hasParentName("edu.hm.hafner.util")
-                        .hasParent()
+                        .isNotRoot()
                         .isNotRoot());
     }
 
@@ -513,7 +513,7 @@ class JacocoParserTest extends AbstractParserTest {
 
         assertThat(tree)
                 .hasName(PROJECT_NAME)
-                .doesNotHaveParent()
+                .isRoot()
                 .isRoot()
                 .hasMetric(MODULE)
                 .hasParentName("^");

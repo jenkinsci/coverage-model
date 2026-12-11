@@ -206,7 +206,7 @@ public final class FileNode extends Node {
     }
 
     @Override
-    protected boolean filterByRelativePath(final Collection<String> fileNames) {
+    boolean filterByRelativePath(final Collection<String> fileNames) {
         return fileNames.contains(getRelativePath());
     }
 
@@ -224,7 +224,7 @@ public final class FileNode extends Node {
     }
 
     @Override
-    protected void mergeNode(final Node other) {
+    void mergeNode(final Node other) {
         Ensure.that(other).isInstanceOf(FileNode.class);
 
         new FileNodeMerger(this, (FileNode) other).merge();
@@ -258,17 +258,17 @@ public final class FileNode extends Node {
     }
 
     @Override
-    protected Optional<Node> filterTreeByModifiedLines(final ChangeSet changes) {
+    Optional<Node> filterTreeByModifiedLines(final ChangeSet changes) {
         return FileNodeFilter.byModifiedLines(this, changes.getModifiedLines(getRelativePath()));
     }
 
     @Override
-    protected Optional<Node> filterTreeByModifiedFiles(final ChangeSet changes) {
+    Optional<Node> filterTreeByModifiedFiles(final ChangeSet changes) {
         return hasCoveredAndModifiedLines(changes) ? Optional.of(copyTree()) : Optional.empty();
     }
 
     @Override
-    protected Optional<Node> filterTreeByIndirectChanges(final ChangeSet changes) {
+    Optional<Node> filterTreeByIndirectChanges(final ChangeSet changes) {
         return FileNodeFilter.byIndirectChanges(this, changes.getIndirectCoverageChanges(getRelativePath()));
     }
 
@@ -288,7 +288,7 @@ public final class FileNode extends Node {
      * @param line the line to check
      * @return {@code true} if this file has a coverage result for the specified line, {@code false} otherwise
      */
-    public boolean hasCoverageForLine(final int line) {
+    boolean hasCoverageForLine(final int line) {
         return lineCounters.contains(line) || mcdcPairCounters.contains(line) || functionCallCounters.contains(line);
     }
 
@@ -337,7 +337,7 @@ public final class FileNode extends Node {
      * @return {@code true} if this file has lines with code coverage that also have been modified, {@code false}
      *     otherwise.
      */
-    public boolean hasCoveredAndModifiedLines(final ChangeSet changes) {
+    boolean hasCoveredAndModifiedLines(final ChangeSet changes) {
         return !getCoveredAndModifiedLines(changes).isEmpty();
     }
 

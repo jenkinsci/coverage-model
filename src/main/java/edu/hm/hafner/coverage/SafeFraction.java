@@ -10,7 +10,7 @@ import org.apache.commons.lang3.math.Fraction;
  *
  * @author Ullrich Hafner
  */
-public class SafeFraction {
+final class SafeFraction {
     private final Fraction fraction;
 
     /**
@@ -18,7 +18,7 @@ public class SafeFraction {
      *
      * @param fraction the fraction to wrap
      */
-    public SafeFraction(final Fraction fraction) {
+    SafeFraction(final Fraction fraction) {
         this.fraction = fraction;
     }
 
@@ -28,7 +28,7 @@ public class SafeFraction {
      * @param numerator the numerator of the fraction
      * @param denominator the denominator of the fraction
      */
-    public SafeFraction(final int numerator, final int denominator) {
+    SafeFraction(final int numerator, final int denominator) {
         if (denominator == 0) {
             throw new IllegalArgumentException(TOTALS_ZERO_MESSAGE);
         }
@@ -43,7 +43,7 @@ public class SafeFraction {
      * @param multiplier the fraction to multiply by
      * @return a {@code Fraction} instance with the resulting values
      */
-    public Fraction multiplyBy(final Fraction multiplier) {
+    Fraction multiplyBy(final Fraction multiplier) {
         try {
             return fraction.multiplyBy(multiplier);
         } catch (ArithmeticException exception) {
@@ -60,7 +60,7 @@ public class SafeFraction {
      * @return a {@code Fraction} instance with the resulting values
      * @throws ArithmeticException if the divisor is zero
      */
-    public Fraction divideBy(final Fraction divisor) {
+    Fraction divideBy(final Fraction divisor) {
         if (divisor.getNumerator() == 0) {
             throw new ArithmeticException("The fraction to divide by must not be zero");
         }
@@ -79,7 +79,7 @@ public class SafeFraction {
      * @param subtrahend the fraction to subtract
      * @return a {@code Fraction} instance with the resulting values
      */
-    public Fraction subtract(final Fraction subtrahend) {
+    Fraction subtract(final Fraction subtrahend) {
         try {
             return fraction.subtract(subtrahend);
         } catch (ArithmeticException exception) {
@@ -96,7 +96,7 @@ public class SafeFraction {
      * @param denominator the denominator of the fraction
      * @return a {@code Fraction} instance with the resulting values
      */
-    public Fraction subtract(final int numerator, final int denominator) {
+    Fraction subtract(final int numerator, final int denominator) {
         if (denominator == 0) {
             throw new IllegalArgumentException(TOTALS_ZERO_MESSAGE);
         }
@@ -112,7 +112,7 @@ public class SafeFraction {
      * @param summand the fraction to add
      * @return a {@code Fraction} instance with the resulting values
      */
-    public Fraction add(final Fraction summand) {
+    Fraction add(final Fraction summand) {
         try {
             return fraction.add(summand);
         } catch (ArithmeticException exception) {

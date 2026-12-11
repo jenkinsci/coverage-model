@@ -11,7 +11,7 @@ import org.apache.commons.lang3.math.Fraction;
  *
  * @author Ullrich Hafner
  */
-public class Difference extends Value {
+public final class Difference extends Value {
     @Serial
     private static final long serialVersionUID = -1115727256219835389L;
     /** Serialization prefix for delta values. */
@@ -100,7 +100,7 @@ public class Difference extends Value {
     }
 
     @Override
-    protected String serializeValue() {
+    String serializeValue() {
         return DELTA + super.serializeValue();
     }
 }

@@ -25,7 +25,7 @@ import javax.xml.stream.events.StartElement;
  * @author Tim Schneider
  */
 @SuppressWarnings({"checkstyle:ClassDataAbstractionCoupling", "PMD.AvoidDeeplyNestedIfStmts"})
-public class VectorCastParser extends CoberturaParser {
+public final class VectorCastParser extends CoberturaParser {
     @Serial
     private static final long serialVersionUID = 598117573006409816L;
 
@@ -74,7 +74,7 @@ public class VectorCastParser extends CoberturaParser {
         return localFunctionCoverage;
     }
 
-    protected boolean processStartElement(
+    private boolean processStartElement(
             final StartElement nextElement,
             final StartElement element,
             final FileNode fileNode,
@@ -151,7 +151,7 @@ public class VectorCastParser extends CoberturaParser {
         return METHOD.equals(nextElement.getName()) || CLASS.equals(nextElement.getName());
     }
 
-    protected void processClassMethodEnd(final Node node, final Map<Metric, Coverage> coverageMap) {
+    private void processClassMethodEnd(final Node node, final Map<Metric, Coverage> coverageMap) {
         node.addValue(getValueFromMap(coverageMap, Metric.LINE));
 
         List.of(Metric.MCDC_PAIR, Metric.FUNCTION_CALL, Metric.BRANCH).forEach(metric -> {

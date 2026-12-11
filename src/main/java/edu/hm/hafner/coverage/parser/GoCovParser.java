@@ -33,7 +33,7 @@ import org.apache.commons.lang3.StringUtils;
  * @see <a href="https://go.dev/doc/build-cover">Go coverage profiling support</a>
  * @author Ullrich Hafner
  */
-public class GoCovParser extends CoverageParser {
+public final class GoCovParser extends CoverageParser {
     @Serial
     private static final long serialVersionUID = -4511292826873362408L;
 

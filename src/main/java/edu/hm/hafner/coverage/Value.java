@@ -23,7 +23,7 @@ import org.apache.commons.lang3.math.Fraction;
  * @author Ullrich Hafner
  */
 @SuppressWarnings("PMD.GodClass") // this is a data class
-public class Value implements Serializable, Comparable<Value> {
+public sealed class Value implements Serializable, Comparable<Value> permits Coverage, Difference, Rate {
     @Serial
     private static final long serialVersionUID = -1062406664372222691L;
 
@@ -169,7 +169,7 @@ public class Value implements Serializable, Comparable<Value> {
         return fraction;
     }
 
-    protected void ensureSameMetricAndType(final Value other) {
+    void ensureSameMetricAndType(final Value other) {
         if (!hasSameMetric(other)) {
             throw new IllegalArgumentException(
                     "Cannot calculate with different metrics: %s and %s".formatted(this, other));
@@ -290,7 +290,7 @@ public class Value implements Serializable, Comparable<Value> {
      *
      * @return the value of this instance as a String
      */
-    protected String serializeValue() {
+    String serializeValue() {
         if (fraction.getDenominator() == 1) {
             return String.valueOf(fraction.getNumerator());
         }
@@ -384,7 +384,7 @@ public class Value implements Serializable, Comparable<Value> {
      * @param other the other value to compare with
      * @return {@code true} if this value has the same metric as the specified value, {@code false} otherwise
      */
-    protected boolean hasSameMetric(final Value other) {
+    boolean hasSameMetric(final Value other) {
         return other.getMetric() == getMetric();
     }
 

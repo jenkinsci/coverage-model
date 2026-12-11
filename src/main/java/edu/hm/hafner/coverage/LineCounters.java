@@ -124,7 +124,7 @@ public final class LineCounters implements Serializable {
      *
      * @return an unmodifiable view of the covered items per line
      */
-    public NavigableMap<Integer, Integer> getCoveredPerLine() {
+    NavigableMap<Integer, Integer> getCoveredPerLine() {
         return Collections.unmodifiableNavigableMap(covered);
     }
 
@@ -133,7 +133,7 @@ public final class LineCounters implements Serializable {
      *
      * @return the copy
      */
-    public LineCounters copy() {
+    LineCounters copy() {
         return new LineCounters(new TreeMap<>(covered), new TreeMap<>(missed));
     }
 

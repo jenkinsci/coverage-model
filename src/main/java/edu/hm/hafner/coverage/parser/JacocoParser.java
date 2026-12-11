@@ -33,7 +33,7 @@ import org.apache.commons.lang3.Strings;
  * @author Melissa Bauer
  */
 @SuppressWarnings("PMD.GodClass")
-public class JacocoParser extends CoverageParser {
+public final class JacocoParser extends CoverageParser {
     @Serial
     private static final long serialVersionUID = -6021749565311262221L;
 

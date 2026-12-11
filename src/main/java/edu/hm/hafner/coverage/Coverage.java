@@ -213,7 +213,7 @@ public final class Coverage extends Value {
     }
 
     @Override
-    protected String serializeValue() {
+    String serializeValue() {
         if (isSet()) {
             return String.format(Locale.ENGLISH, "%d/%d", getCovered(), getTotal());
         }
@@ -306,7 +306,7 @@ public final class Coverage extends Value {
          *
          * @param metric the metric to set
          */
-        public CoverageBuilder(@CheckForNull final Metric metric) {
+        public CoverageBuilder(final Metric metric) {
             this.metric = metric;
         }
 
