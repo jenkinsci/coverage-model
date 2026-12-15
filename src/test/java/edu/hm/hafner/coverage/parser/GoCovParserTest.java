@@ -59,6 +59,27 @@ class GoCovParserTest extends AbstractParserTest {
                         .build());
     }
 
+    @Test
+    void shouldMergeBlocksReportedByEveryTestBinaryWithCoverpkg() {
+        // go test -coverpkg=./... ./... writes every instrumented block once per test binary
+        var report = readReport("go-coverpkg.out");
+
+        var builder = new CoverageBuilder();
+        assertThat(report.aggregateValues())
+                .contains(
+                        builder.withMetric(LINE).withCovered(10).withTotal(12).build(),
+                        builder.withMetric(INSTRUCTION)
+                                .withCovered(8)
+                                .withTotal(10)
+                                .build());
+        assertThat(report.getAllFileNodes())
+                .singleElement()
+                .satisfies(file -> assertThat(file)
+                        .hasName("file1.go")
+                        .hasMissedLines(19, 20)
+                        .hasCoveredLines(5, 6, 7, 8, 10, 11, 12, 13, 14, 15));
+    }
+
     private void verifyReport(final ModuleNode report) {
         assertThat(report.getAll(PACKAGE))
                 .hasSize(4)
@@ -77,7 +98,7 @@ class GoCovParserTest extends AbstractParserTest {
                         builder.withMetric(LINE).withCovered(23).withTotal(33).build(),
                         builder.withMetric(INSTRUCTION)
                                 .withCovered(14)
-                                .withTotal(22)
+                                .withTotal(21)
                                 .build(),
                         new Value(LOC, 33));
 
