@@ -2,5 +2,10 @@
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": [ "github>jenkinsci/renovate-config" ],
   "commitMessageAction": "Bump",
-  "ignorePaths": [ "src/**" ]
+  "ignorePaths": [ "src/**" ],
+  "packageRules": [ {
+    "description": "Look up Maven versions in Google's mirror of Maven Central to avoid 429 rate limits",
+    "matchDatasources": [ "maven" ],
+    "registryUrls": [ "https://maven-central.storage-download.googleapis.com/maven2/" ]
+  } ]
 }
