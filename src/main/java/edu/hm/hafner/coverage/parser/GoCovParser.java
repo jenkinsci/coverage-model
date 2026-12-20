@@ -19,6 +19,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -73,6 +74,8 @@ public class GoCovParser extends CoverageParser {
             var missedRangesPerFile = new HashMap<String, List<LineRange>>();
             var missedInstructionsPerFile = new HashMap<String, Integer>();
             var files = new HashSet<FileNode>();
+            // With -coverpkg, every test binary reports each instrumented block, so the same block occurs repeatedly
+            var blocks = new LinkedHashMap<String, Block>();
 
             var builder = new TreeStringBuilder();
             var modules = new HashSet<ModuleNode>();
@@ -105,13 +108,18 @@ public class GoCovParser extends CoverageParser {
                     var instructions = asInt(matcher, "statements");
                     var range = new LineRange(asInt(matcher, "lineStart"), asInt(matcher, "lineEnd"));
                     files.add(fileNode);
-                    if (asInt(matcher, "executions") > 0) {
-                        merge(coveredRangesPerFile, fileNode.getId(), range);
-                        coveredInstructionsPerFile.merge(fileNode.getId(), instructions, Integer::sum);
-                    } else {
-                        merge(missedRangesPerFile, fileNode.getId(), range);
-                        missedInstructionsPerFile.merge(fileNode.getId(), instructions, Integer::sum);
-                    }
+                    var block = new Block(fileNode.getId(), range, instructions, asInt(matcher, "executions") > 0);
+                    blocks.merge(fileNode.getId() + ":" + getPosition(matcher), block, Block::merge);
+                }
+            }
+
+            for (Block block : blocks.values()) {
+                if (block.covered()) {
+                    merge(coveredRangesPerFile, block.fileId(), block.range());
+                    coveredInstructionsPerFile.merge(block.fileId(), block.statements(), Integer::sum);
+                } else {
+                    merge(missedRangesPerFile, block.fileId(), block.range());
+                    missedInstructionsPerFile.merge(block.fileId(), block.statements(), Integer::sum);
                 }
             }
 
@@ -132,6 +140,11 @@ public class GoCovParser extends CoverageParser {
         } catch (IOException exception) {
             throw new ParsingException(exception, "Can't read the coverage report: %s", reportFile);
         }
+    }
+
+    private String getPosition(final Matcher matcher) {
+        return matcher.group("lineStart") + "." + matcher.group("columnStart") + "," + matcher.group("lineEnd") + "."
+                + matcher.group("columnEnd");
     }
 
     private String getOrganisation(final Matcher matcher) {
@@ -191,6 +204,20 @@ public class GoCovParser extends CoverageParser {
             return Integer.parseInt(matcher.group(group));
         } catch (NumberFormatException exception) {
             return 0;
+        }
+    }
+
+    /**
+     * A block of a Go coverage profile. A block counts as covered if any test binary executed it.
+     *
+     * @param fileId the ID of the file that contains the block
+     * @param range the lines of the block
+     * @param statements the number of statements in the block
+     * @param covered determines whether the block has been executed
+     */
+    private record Block(String fileId, LineRange range, int statements, boolean covered) {
+        Block merge(final Block other) {
+            return new Block(fileId, range, statements, covered || other.covered);
         }
     }
 }

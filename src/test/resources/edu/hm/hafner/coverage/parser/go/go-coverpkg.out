@@ -1,0 +1,10 @@
+mode: set
+github.com/example/project/pkg/utils/file1.go:5.12,8.22 3 1
+github.com/example/project/pkg/utils/file1.go:10.9,15.23 5 0
+github.com/example/project/pkg/utils/file1.go:19.16,20.23 2 0
+github.com/example/project/pkg/utils/file1.go:5.12,8.22 3 0
+github.com/example/project/pkg/utils/file1.go:10.9,15.23 5 1
+github.com/example/project/pkg/utils/file1.go:19.16,20.23 2 0
+github.com/example/project/pkg/utils/file1.go:5.12,8.22 3 0
+github.com/example/project/pkg/utils/file1.go:10.9,15.23 5 0
+github.com/example/project/pkg/utils/file1.go:19.16,20.23 2 0
