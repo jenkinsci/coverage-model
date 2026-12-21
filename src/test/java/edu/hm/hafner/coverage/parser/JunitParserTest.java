@@ -141,6 +141,16 @@ class JunitParserTest extends AbstractParserTest {
     }
 
     @Test
+    void shouldMergeTestCasesOfClassNamesWithSlashes() {
+        var tree = readJunitReport("class-name-with-slash.xml");
+
+        assertThat(tree.getAll(Metric.CLASS)).hasSize(1);
+        var testClass = getFirstClass(tree);
+        assertThat(testClass).hasName("my-crate::bin.my-tool");
+        assertThat(testClass.getTestCases()).hasSize(2);
+    }
+
+    @Test
     void shouldReadAndroidTestResults() {
         var tree = readJunitReport("junit2.xml");
         assertThat(getPackage(tree)).hasName("my.company");
