@@ -514,7 +514,7 @@ public abstract class Node implements Serializable {
      * @return the first matching class or an empty result, if no such class exists
      */
     public Optional<ClassNode> findClass(final String searchName) {
-        return find(Metric.CLASS, searchName).map(ClassNode.class::cast);
+        return find(Metric.CLASS, PackageNode.normalizePackageName(searchName)).map(ClassNode.class::cast);
     }
 
     /**
