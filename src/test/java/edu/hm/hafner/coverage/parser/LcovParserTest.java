@@ -8,6 +8,7 @@ import edu.hm.hafner.coverage.CoverageParser;
 import edu.hm.hafner.coverage.CoverageParser.ProcessingMode;
 import edu.hm.hafner.coverage.FileNode;
 import edu.hm.hafner.coverage.Value;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.junitpioneer.jupiter.DefaultLocale;
 
@@ -94,5 +95,39 @@ class LcovParserTest extends AbstractParserTest {
                                 .withTotal(2)
                                 .build(),
                         new Value(LOC, 2));
+    }
+
+    @Test
+    void shouldReadBranchCoverage() {
+        var report = readReport("branches.lcov");
+
+        var builder = new Coverage.CoverageBuilder();
+        assertThat(report.aggregateValues())
+                .contains(
+                        builder.withMetric(LINE).withCovered(5).withTotal(6).build(),
+                        builder.withMetric(BRANCH).withCovered(4).withTotal(8).build());
+
+        // both branches of line 2 are taken, but only one in lines 3 and 4
+        assertThat(report.getAllFileNodes()).singleElement().satisfies(file -> {
+            assertThat(file.getCoveredLines()).containsExactly(2, 3, 4, 7, 9);
+            assertThat(file.getMissedLines()).containsExactly(5);
+            assertThat(file.getPartiallyCoveredLines()).isEqualTo(Map.of(3, 1, 4, 1));
+        });
+    }
+
+    @Test
+    void shouldMergeSectionsOfTheSameFile() {
+        var report = readReport("repeated-file.lcov");
+
+        var builder = new Coverage.CoverageBuilder();
+        assertThat(report.aggregateValues())
+                .contains(
+                        builder.withMetric(LINE).withCovered(3).withTotal(3).build(),
+                        builder.withMetric(BRANCH).withCovered(3).withTotal(4).build());
+
+        assertThat(report.getAllFileNodes()).singleElement().satisfies(file -> {
+            assertThat(file.getCoveredLines()).containsExactly(1, 2, 3);
+            assertThat(file.getPartiallyCoveredLines()).isEqualTo(Map.of(3, 1));
+        });
     }
 }

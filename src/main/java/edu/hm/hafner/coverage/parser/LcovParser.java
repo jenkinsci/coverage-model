@@ -15,10 +15,10 @@ import java.io.IOException;
 import java.io.Reader;
 import java.io.Serial;
 import java.nio.file.Path;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.TreeMap;
-import org.apache.commons.lang3.tuple.MutablePair;
 
 /** A parser for LCOV coverage reports. */
 public class LcovParser extends CoverageParser {
@@ -45,7 +45,7 @@ public class LcovParser extends CoverageParser {
     @SuppressWarnings({"PMD.CyclomaticComplexity", "PMD.CognitiveComplexity", "NullAway"})
     protected ModuleNode parseReport(final Reader reader, final String fileName, final FilteredLog log) {
         var root = new ModuleNode(EMPTY);
-        Map<String, Map<Integer, MutablePair<Integer, Integer>>> files = new LinkedHashMap<>();
+        Map<String, Map<Integer, LineCoverage>> files = new LinkedHashMap<>();
         var currentFile = "-";
 
         try (var br = new BufferedReader(reader);
@@ -69,20 +69,16 @@ public class LcovParser extends CoverageParser {
                     var parts = line.substring(3).split(",", 3);
                     var ln = Integer.parseInt(parts[0]);
                     var isCovered = parts.length > 1 && Long.parseLong(parts[1]) > 0;
-                    var pair = files.getOrDefault(currentFile, new TreeMap<>()).getOrDefault(ln, MutablePair.of(0, 0));
-                    pair.setLeft(isCovered ? 1 : 0);
-                    files.get(currentFile).put(ln, pair);
+                    getLine(files, currentFile, ln).addExecution(isCovered);
                 }
                 // Branch coverage (BRDA:<line>,<block>,<branch>,<taken>)
                 else if (line.startsWith("BRDA:")) {
                     var parts = line.substring(5).split(",", 4);
                     var ln = Integer.parseInt(parts[0]);
                     var taken = parts.length > 3 ? parts[3] : "-";
-                    var pair = files.getOrDefault(currentFile, new TreeMap<>()).getOrDefault(ln, MutablePair.of(0, 0));
-                    if (!"-".equals(taken) && Long.parseLong(taken) > 0) {
-                        pair.setRight(pair.getRight() + 1);
-                    }
-                    files.get(currentFile).put(ln, pair);
+                    var isTaken = !"-".equals(taken) && Long.parseLong(taken) > 0;
+                    var branch = parts.length > 3 ? parts[1] + ',' + parts[2] : "-";
+                    getLine(files, currentFile, ln).addBranch(branch, isTaken);
                 }
             }
         } catch (IOException | NumberFormatException e) {
@@ -99,8 +95,7 @@ public class LcovParser extends CoverageParser {
         return root;
     }
 
-    private void createCoverages(
-            final ModuleNode root, final Map<String, Map<Integer, MutablePair<Integer, Integer>>> files) {
+    private void createCoverages(final ModuleNode root, final Map<String, Map<Integer, LineCoverage>> files) {
         // Create nodes in model
         var packageNode = new PackageNode(EMPTY);
         var moduleNode = new ModuleNode(EMPTY);
@@ -110,6 +105,7 @@ public class LcovParser extends CoverageParser {
         var builder = getTreeStringBuilder();
         var lineBuilder = new CoverageBuilder().withMetric(Metric.LINE);
         var instructionBuilder = new CoverageBuilder().withMetric(Metric.INSTRUCTION);
+        var branchBuilder = new CoverageBuilder().withMetric(Metric.BRANCH);
 
         for (var entry : files.entrySet()) {
             var path = entry.getKey();
@@ -122,15 +118,17 @@ public class LcovParser extends CoverageParser {
             int totalLines = entry.getValue().size();
             int coveredInstructions = 0;
             int coveredLines = 0;
-            for (var lineEntry : entry.getValue().entrySet()) {
-                int instrCovered = lineEntry.getValue().getLeft();
-                int branchesCovered = lineEntry.getValue().getRight();
-                if (instrCovered > 0) {
-                    coveredInstructions += instrCovered;
+            int coveredBranches = 0;
+            int missedBranches = 0;
+            for (var line : entry.getValue().values()) {
+                if (line.isExecuted()) {
+                    coveredInstructions++;
                 }
-                if (instrCovered > 0 || branchesCovered > 0) {
+                if (line.isExecuted() || line.getCoveredBranches() > 0) {
                     coveredLines++;
                 }
+                coveredBranches += line.getCoveredBranches();
+                missedBranches += line.getMissedBranches();
             }
             int missedInstructions = Math.max(0, totalLines - coveredInstructions);
             int missedLines = Math.max(0, totalLines - coveredLines);
@@ -144,35 +142,31 @@ public class LcovParser extends CoverageParser {
                     .withCovered(coveredLines)
                     .withMissed(missedLines)
                     .build());
+            if (coveredBranches + missedBranches > 0) {
+                fileNode.addValue(branchBuilder
+                        .withCovered(coveredBranches)
+                        .withMissed(missedBranches)
+                        .build());
+            }
             fileNode.addValue(new Value(Metric.LOC, totalLines));
 
             // Add per-line counters
-            for (var lineEntry : entry.getValue().entrySet()) {
-                int lineNumber = lineEntry.getKey();
-                int instrCovered = lineEntry.getValue().getLeft();
-                int branchesCovered = lineEntry.getValue().getRight();
-                addLineAndBranchCounters(fileNode, lineNumber, instrCovered, branchesCovered);
-            }
+            entry.getValue().forEach((lineNumber, line) -> addLineAndBranchCounters(fileNode, lineNumber, line));
         }
     }
 
-    private void addLineAndBranchCounters(
-            final FileNode fileNode, final int lineNumber, final int coveredInstructions, final int coveredBranches) {
-        int missed;
-        int covered;
-
-        // No branches, only instruction coverage
-        if (coveredBranches == 0) {
-            covered = coveredInstructions > 0 ? 1 : 0;
-            missed = covered > 0 ? 0 : 1;
+    private void addLineAndBranchCounters(final FileNode fileNode, final int lineNumber, final LineCoverage line) {
+        if (line.hasBranches()) {
+            addCounters(fileNode, lineNumber, line.getCoveredBranches(), line.getMissedBranches());
+        } else {
+            addCounters(fileNode, lineNumber, line.isExecuted() ? 1 : 0, line.isExecuted() ? 0 : 1);
         }
+    }
 
-        // Both
-        else {
-            covered = coveredBranches;
-            missed = coveredBranches - coveredInstructions;
-        }
-        addCounters(fileNode, lineNumber, covered, missed);
+    private static LineCoverage getLine(
+            final Map<String, Map<Integer, LineCoverage>> files, final String fileName, final int lineNumber) {
+        return files.computeIfAbsent(fileName, f -> new TreeMap<>())
+                .computeIfAbsent(lineNumber, l -> new LineCoverage());
     }
 
     private static String normalizePath(final String path) {
@@ -185,5 +179,35 @@ public class LcovParser extends CoverageParser {
         }
         int idx = normalizedPath.lastIndexOf('/');
         return idx >= 0 ? normalizedPath.substring(idx + 1) : normalizedPath;
+    }
+
+    /** Coverage of a single line. A file can have several sections in a report, so the same line can be added again. */
+    private static class LineCoverage {
+        private final Map<String, Boolean> branches = new HashMap<>();
+        private boolean executed;
+
+        void addExecution(final boolean isExecuted) {
+            executed = executed || isExecuted;
+        }
+
+        void addBranch(final String branch, final boolean isTaken) {
+            branches.merge(branch, isTaken, Boolean::logicalOr);
+        }
+
+        boolean isExecuted() {
+            return executed;
+        }
+
+        boolean hasBranches() {
+            return !branches.isEmpty();
+        }
+
+        int getCoveredBranches() {
+            return (int) branches.values().stream().filter(taken -> taken).count();
+        }
+
+        int getMissedBranches() {
+            return branches.size() - getCoveredBranches();
+        }
     }
 }
