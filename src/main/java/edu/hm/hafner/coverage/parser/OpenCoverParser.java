@@ -20,6 +20,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import javax.xml.namespace.QName;
 import javax.xml.stream.XMLEventReader;
 import javax.xml.stream.XMLStreamException;
@@ -79,36 +80,37 @@ public class OpenCoverParser extends CoverageParser {
     }
 
     @Override
-    @SuppressWarnings("PMD.AvoidDeeplyNestedIfStmts")
     protected ModuleNode parseReport(final Reader reader, final String fileName, final FilteredLog log) {
         try {
             var eventReader = new SecureXmlParserFactory().createXmlEventReader(reader);
-            var root = new ModuleNode(EMPTY);
+            Map<String, ModuleNode> modules = new LinkedHashMap<>();
             while (eventReader.hasNext()) {
                 var event = eventReader.nextEvent();
                 if (event.isStartElement()) {
                     var startElement = event.asStartElement();
                     if (MODULE.equals(startElement.getName())
                             && startElement.getAttributeByName(MODULE_SKIPPED) == null) {
-                        var hasModule = !readModule(eventReader, root);
-                        if (hasModule) {
-                            return root;
-                        }
+                        // if a module is reported several times, then only the first one is used
+                        readModule(eventReader).ifPresent(module -> modules.putIfAbsent(module.getName(), module));
                     }
                 }
             }
-            handleEmptyResults(fileName, log);
-            return new ModuleNode("empty");
+            if (modules.isEmpty()) {
+                handleEmptyResults(fileName, log);
+                return new ModuleNode("empty");
+            }
+            var root = new ModuleNode(EMPTY);
+            root.addAllChildren(modules.values());
+            return root;
         } catch (XMLStreamException exception) {
             throw new ParsingException(exception);
         }
     }
 
-    private boolean readModule(final XMLEventReader reader, final ModuleNode root) throws XMLStreamException {
+    private Optional<ModuleNode> readModule(final XMLEventReader reader) throws XMLStreamException {
         Map<String, String> files = new HashMap<>();
         List<CoverageClassHolder> classes = new ArrayList<>();
-        boolean isEmpty = true;
-        var packageNode = new PackageNode(EMPTY);
+        ModuleNode moduleNode = null;
         while (reader.hasNext()) {
             var event = reader.nextEvent();
             if (event.isStartElement()) {
@@ -122,10 +124,7 @@ public class OpenCoverParser extends CoverageParser {
                     files.put(uid, relativePath);
                 } else if (MODULE_NAME.equals(nextElement.getName())) {
                     var moduleName = reader.nextEvent().asCharacters().getData();
-                    var moduleNode = new ModuleNode(moduleName);
-                    packageNode = moduleNode.findOrCreatePackageNode(EMPTY);
-                    root.addChild(moduleNode);
-                    isEmpty = false;
+                    moduleNode = new ModuleNode(moduleName);
                 }
             } else if (event.isEndElement()) {
                 var nextElement = event.asEndElement();
@@ -135,13 +134,13 @@ public class OpenCoverParser extends CoverageParser {
             }
         }
 
-        if (isEmpty) {
-            return true;
+        if (moduleNode == null) {
+            return Optional.empty();
         }
 
-        createNodes(files, packageNode, classes);
+        createNodes(files, moduleNode.findOrCreatePackageNode(EMPTY), classes);
 
-        return false;
+        return Optional.of(moduleNode);
     }
 
     private void createNodes(
