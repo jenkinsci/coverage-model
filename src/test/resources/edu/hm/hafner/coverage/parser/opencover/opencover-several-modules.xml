@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="utf-8"?>
+<CoverageSession>
+  <Modules>
+    <Module hash="01">
+      <ModulePath>C:\bin\Shop.Core.dll</ModulePath>
+      <ModuleName>Shop.Core</ModuleName>
+      <Files>
+        <File uid="1" fullPath="C:\src\Shop.Core\Cart.cs" />
+      </Files>
+      <Classes>
+        <Class>
+          <Summary numSequencePoints="4" visitedSequencePoints="2" numBranchPoints="0" visitedBranchPoints="0" />
+          <FullName>Shop.Core.Cart</FullName>
+          <Methods>
+            <Method visited="true" cyclomaticComplexity="1">
+              <Summary numSequencePoints="4" visitedSequencePoints="2" numBranchPoints="0" visitedBranchPoints="0" />
+              <Name>System.Void Shop.Core.Cart::Run()</Name>
+              <FileRef uid="1" />
+              <SequencePoints>
+                <SequencePoint vc="1" uspid="1" ordinal="0" sl="10" sc="1" el="10" ec="2" bec="0" bev="0" fileid="1" />
+                <SequencePoint vc="1" uspid="2" ordinal="1" sl="11" sc="1" el="11" ec="2" bec="0" bev="0" fileid="1" />
+                <SequencePoint vc="0" uspid="3" ordinal="2" sl="12" sc="1" el="12" ec="2" bec="0" bev="0" fileid="1" />
+                <SequencePoint vc="0" uspid="4" ordinal="3" sl="13" sc="1" el="13" ec="2" bec="0" bev="0" fileid="1" />
+              </SequencePoints>
+              <BranchPoints />
+            </Method>
+          </Methods>
+        </Class>
+      </Classes>
+    </Module>
+    <Module skippedDueTo="Filter" hash="02">
+      <ModulePath>C:\bin\nunit.framework.dll</ModulePath>
+      <ModuleName>nunit.framework</ModuleName>
+      <Classes />
+    </Module>
+    <Module hash="03">
+      <ModulePath>C:\bin\Shop.Web.dll</ModulePath>
+      <ModuleName>Shop.Web</ModuleName>
+      <Files>
+        <File uid="1" fullPath="C:\src\Shop.Web\Page.cs" />
+      </Files>
+      <Classes>
+        <Class>
+          <Summary numSequencePoints="2" visitedSequencePoints="1" numBranchPoints="0" visitedBranchPoints="0" />
+          <FullName>Shop.Web.Page</FullName>
+          <Methods>
+            <Method visited="true" cyclomaticComplexity="1">
+              <Summary numSequencePoints="2" visitedSequencePoints="1" numBranchPoints="0" visitedBranchPoints="0" />
+              <Name>System.Void Shop.Web.Page::Run()</Name>
+              <FileRef uid="1" />
+              <SequencePoints>
+                <SequencePoint vc="1" uspid="1" ordinal="0" sl="10" sc="1" el="10" ec="2" bec="0" bev="0" fileid="1" />
+                <SequencePoint vc="0" uspid="2" ordinal="1" sl="11" sc="1" el="11" ec="2" bec="0" bev="0" fileid="1" />
+              </SequencePoints>
+              <BranchPoints />
+            </Method>
+          </Methods>
+        </Class>
+      </Classes>
+    </Module>
+    <Module hash="04">
+      <ModulePath>C:\test\Shop.Core.dll</ModulePath>
+      <ModuleName>Shop.Core</ModuleName>
+      <Files>
+        <File uid="1" fullPath="C:\src\Shop.Core\Cart.cs" />
+      </Files>
+      <Classes>
+        <Class>
+          <Summary numSequencePoints="4" visitedSequencePoints="3" numBranchPoints="0" visitedBranchPoints="0" />
+          <FullName>Shop.Core.Cart</FullName>
+          <Methods>
+            <Method visited="true" cyclomaticComplexity="1">
+              <Summary numSequencePoints="4" visitedSequencePoints="3" numBranchPoints="0" visitedBranchPoints="0" />
+              <Name>System.Void Shop.Core.Cart::Run()</Name>
+              <FileRef uid="1" />
+              <SequencePoints>
+                <SequencePoint vc="1" uspid="1" ordinal="0" sl="10" sc="1" el="10" ec="2" bec="0" bev="0" fileid="1" />
+                <SequencePoint vc="1" uspid="2" ordinal="1" sl="11" sc="1" el="11" ec="2" bec="0" bev="0" fileid="1" />
+                <SequencePoint vc="1" uspid="3" ordinal="2" sl="12" sc="1" el="12" ec="2" bec="0" bev="0" fileid="1" />
+                <SequencePoint vc="0" uspid="4" ordinal="3" sl="13" sc="1" el="13" ec="2" bec="0" bev="0" fileid="1" />
+              </SequencePoints>
+              <BranchPoints />
+            </Method>
+          </Methods>
+        </Class>
+      </Classes>
+    </Module>
+    <Module hash="05">
+      <ModulePath>C:\bin\Shop.Empty.dll</ModulePath>
+      <ModuleName />
+      <Files>
+        <File uid="1" fullPath="C:\src\Shop.Empty\Empty.cs" />
+      </Files>
+      <Classes />
+    </Module>
+  </Modules>
+</CoverageSession>
