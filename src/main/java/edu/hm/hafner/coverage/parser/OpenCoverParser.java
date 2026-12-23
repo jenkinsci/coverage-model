@@ -303,7 +303,7 @@ public class OpenCoverParser extends CoverageParser {
                 }
             } else if (event.isEndElement()) {
                 var endElement = event.asEndElement();
-                if (SEQUENCE_POINT.equals(endElement.getName()) || SEQUENCE_POINTS.equals(endElement.getName())) {
+                if (SEQUENCE_POINTS.equals(endElement.getName())) {
                     break;
                 }
             }
