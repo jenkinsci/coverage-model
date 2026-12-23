@@ -90,8 +90,7 @@ public class OpenCoverParser extends CoverageParser {
                     var startElement = event.asStartElement();
                     if (MODULE.equals(startElement.getName())
                             && startElement.getAttributeByName(MODULE_SKIPPED) == null) {
-                        // if a module is reported several times, then only the first one is used
-                        readModule(eventReader).ifPresent(module -> modules.putIfAbsent(module.getName(), module));
+                        readModule(eventReader).ifPresent(module -> addModule(modules, module, log));
                     }
                 }
             }
@@ -107,10 +106,16 @@ public class OpenCoverParser extends CoverageParser {
         }
     }
 
+    private void addModule(final Map<String, ModuleNode> modules, final ModuleNode module, final FilteredLog log) {
+        if (modules.putIfAbsent(module.getName(), module) != null) {
+            log.logError("Found a duplicate module '%s', only the coverage of the first one is used", module.getName());
+        }
+    }
+
     private Optional<ModuleNode> readModule(final XMLEventReader reader) throws XMLStreamException {
         Map<String, String> files = new HashMap<>();
         List<CoverageClassHolder> classes = new ArrayList<>();
-        ModuleNode moduleNode = null;
+        var moduleName = StringUtils.EMPTY;
         while (reader.hasNext()) {
             var event = reader.nextEvent();
             if (event.isStartElement()) {
@@ -123,8 +128,7 @@ public class OpenCoverParser extends CoverageParser {
                     var relativePath = PATH_UTIL.getRelativePath(fileName);
                     files.put(uid, relativePath);
                 } else if (MODULE_NAME.equals(nextElement.getName())) {
-                    var moduleName = reader.nextEvent().asCharacters().getData();
-                    moduleNode = new ModuleNode(moduleName);
+                    moduleName = reader.getElementText();
                 }
             } else if (event.isEndElement()) {
                 var nextElement = event.asEndElement();
@@ -134,10 +138,11 @@ public class OpenCoverParser extends CoverageParser {
             }
         }
 
-        if (moduleNode == null) {
+        if (StringUtils.isBlank(moduleName)) {
             return Optional.empty();
         }
 
+        var moduleNode = new ModuleNode(moduleName);
         createNodes(files, moduleNode.findOrCreatePackageNode(EMPTY), classes);
 
         return Optional.of(moduleNode);

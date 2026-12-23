@@ -85,5 +85,13 @@
         </Class>
       </Classes>
     </Module>
+    <Module hash="05">
+      <ModulePath>C:\bin\Shop.Empty.dll</ModulePath>
+      <ModuleName />
+      <Files>
+        <File uid="1" fullPath="C:\src\Shop.Empty\Empty.cs" />
+      </Files>
+      <Classes />
+    </Module>
   </Modules>
 </CoverageSession>

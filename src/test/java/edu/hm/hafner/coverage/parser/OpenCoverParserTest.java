@@ -168,7 +168,21 @@ class OpenCoverParserTest extends AbstractParserTest {
                 .extracting(Node::getName)
                 .containsExactlyInAnyOrder("-", "Shop.Core", "Shop.Web");
         assertThat(root.getAll(FILE)).extracting(Node::getName).containsExactlyInAnyOrder("Cart.cs", "Page.cs");
+        // both files use the same uid
+        assertThat(root.findFile("Cart.cs"))
+                .hasValueSatisfying(file -> assertThat(file)
+                        .hasRelativePath("C:/src/Shop.Core/Cart.cs")
+                        .satisfies(node ->
+                                assertThat(node.getParent().getParentName()).isEqualTo("-.Shop.Core")));
+        assertThat(root.findFile("Page.cs"))
+                .hasValueSatisfying(file -> assertThat(file)
+                        .hasRelativePath("C:/src/Shop.Web/Page.cs")
+                        .satisfies(node ->
+                                assertThat(node.getParent().getParentName()).isEqualTo("-.Shop.Web")));
+
         // Shop.Core is part of the report twice, only the first one is used
+        assertThat(getLog().getErrorMessages())
+                .contains("Found a duplicate module 'Shop.Core', only the coverage of the first one is used");
         assertThat(root.aggregateValues())
                 .contains(
                         Coverage.valueOf(MODULE, "3/3"),
@@ -176,6 +190,16 @@ class OpenCoverParserTest extends AbstractParserTest {
                         Coverage.valueOf(LINE, "3/6"),
                         Coverage.valueOf(INSTRUCTION, "3/6"),
                         new Value(LOC, 6));
+    }
+
+    @Test
+    void shouldLogDuplicateModuleIfFirstOneHasNoCoverage() {
+        var root = readReport("opencover-duplicate-module.xml");
+
+        assertThat(root.getAll(MODULE)).extracting(Node::getName).containsExactlyInAnyOrder("-", "Shop.Core");
+        assertThat(root.getValue(LINE)).isEmpty();
+        assertThat(getLog().getErrorMessages())
+                .contains("Found a duplicate module 'Shop.Core', only the coverage of the first one is used");
     }
 
     private void verifyLineCoverage(final FileNode a) {
