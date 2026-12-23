@@ -26,6 +26,7 @@ public class LcovParser extends CoverageParser {
     private static final long serialVersionUID = 1L;
 
     private static final PathUtil PATH_UTIL = new PathUtil();
+    private static final int BRANCH_FIELDS = 4;
 
     /** Creates a new instance of {@link LcovParser}. */
     public LcovParser() {
@@ -46,7 +47,7 @@ public class LcovParser extends CoverageParser {
     protected ModuleNode parseReport(final Reader reader, final String fileName, final FilteredLog log) {
         var root = new ModuleNode(EMPTY);
         Map<String, Map<Integer, LineCoverage>> files = new LinkedHashMap<>();
-        var currentFile = "-";
+        var currentFile = "";
 
         try (var br = new BufferedReader(reader);
                 var lines = br.lines();
@@ -73,12 +74,12 @@ public class LcovParser extends CoverageParser {
                 }
                 // Branch coverage (BRDA:<line>,<block>,<branch>,<taken>)
                 else if (line.startsWith("BRDA:")) {
-                    var parts = line.substring(5).split(",", 4);
+                    var parts = line.substring(5).split(",", BRANCH_FIELDS);
                     var ln = Integer.parseInt(parts[0]);
-                    var taken = parts.length > 3 ? parts[3] : "-";
-                    var isTaken = !"-".equals(taken) && Long.parseLong(taken) > 0;
-                    var branch = parts.length > 3 ? parts[1] + ',' + parts[2] : "-";
-                    getLine(files, currentFile, ln).addBranch(branch, isTaken);
+                    if (parts.length == BRANCH_FIELDS) { // incomplete branches are ignored
+                        var isTaken = !"-".equals(parts[3]) && Long.parseLong(parts[3]) > 0;
+                        getLine(files, currentFile, ln).addBranch(parts[1] + ',' + parts[2], isTaken);
+                    }
                 }
             }
         } catch (IOException | NumberFormatException e) {
@@ -156,17 +157,23 @@ public class LcovParser extends CoverageParser {
     }
 
     private void addLineAndBranchCounters(final FileNode fileNode, final int lineNumber, final LineCoverage line) {
-        if (line.hasBranches()) {
+        if (line.isExecuted() && line.getCoveredBranches() == 0) {
+            // V8 reports only the branch that was not taken, the line itself is still covered
+            addCounters(fileNode, lineNumber, 1, line.getMissedBranches());
+        } else if (line.hasBranches()) {
             addCounters(fileNode, lineNumber, line.getCoveredBranches(), line.getMissedBranches());
         } else {
-            addCounters(fileNode, lineNumber, line.isExecuted() ? 1 : 0, line.isExecuted() ? 0 : 1);
+            addCounters(fileNode, lineNumber, 0, 1);
         }
     }
 
     private static LineCoverage getLine(
             final Map<String, Map<Integer, LineCoverage>> files, final String fileName, final int lineNumber) {
-        return files.computeIfAbsent(fileName, f -> new TreeMap<>())
-                .computeIfAbsent(lineNumber, l -> new LineCoverage());
+        var lines = files.get(fileName);
+        if (lines == null) {
+            throw new ParsingException("Line %d is not part of a source file, the 'SF:' entry is missing", lineNumber);
+        }
+        return lines.computeIfAbsent(lineNumber, l -> new LineCoverage());
     }
 
     private static String normalizePath(final String path) {

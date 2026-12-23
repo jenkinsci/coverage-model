@@ -2,13 +2,16 @@ package edu.hm.hafner.coverage.parser;
 
 import static edu.hm.hafner.coverage.Metric.*;
 import static edu.hm.hafner.coverage.assertions.Assertions.assertThat;
+import static edu.hm.hafner.coverage.assertions.Assertions.assertThatExceptionOfType;
 
 import edu.hm.hafner.coverage.Coverage;
 import edu.hm.hafner.coverage.CoverageParser;
+import edu.hm.hafner.coverage.CoverageParser.ParsingException;
 import edu.hm.hafner.coverage.CoverageParser.ProcessingMode;
 import edu.hm.hafner.coverage.FileNode;
 import edu.hm.hafner.coverage.Value;
 import java.util.Map;
+import java.util.TreeMap;
 import org.junit.jupiter.api.Test;
 import org.junitpioneer.jupiter.DefaultLocale;
 
@@ -108,11 +111,56 @@ class LcovParserTest extends AbstractParserTest {
                         builder.withMetric(BRANCH).withCovered(4).withTotal(8).build());
 
         // both branches of line 2 are taken, but only one in lines 3 and 4
-        assertThat(report.getAllFileNodes()).singleElement().satisfies(file -> {
-            assertThat(file.getCoveredLines()).containsExactly(2, 3, 4, 7, 9);
-            assertThat(file.getMissedLines()).containsExactly(5);
-            assertThat(file.getPartiallyCoveredLines()).isEqualTo(Map.of(3, 1, 4, 1));
-        });
+        assertThat(report.getAllFileNodes())
+                .singleElement()
+                .satisfies(file -> assertThat(file)
+                        .hasOnlyCoveredLines(2, 3, 4, 7, 9)
+                        .hasOnlyMissedLines(5)
+                        .hasPartiallyCoveredLines(new TreeMap<>(Map.of(3, 1, 4, 1))));
+    }
+
+    @Test
+    void shouldShowExecutedLineWithoutTakenBranchAsPartiallyCovered() {
+        var report = readReport("not-taken-branch.lcov");
+
+        var builder = new Coverage.CoverageBuilder();
+        assertThat(report.aggregateValues())
+                .contains(
+                        builder.withMetric(LINE).withCovered(5).withTotal(7).build(),
+                        builder.withMetric(BRANCH).withCovered(2).withTotal(3).build());
+
+        // Node.js reports only the branch of line 3 that is not taken
+        assertThat(report.getAllFileNodes())
+                .singleElement()
+                .satisfies(file -> assertThat(file)
+                        .hasOnlyCoveredLines(1, 2, 3, 6, 7)
+                        .hasOnlyMissedLines(4, 5)
+                        .hasPartiallyCoveredLines(new TreeMap<>(Map.of(3, 1))));
+    }
+
+    @Test
+    void shouldIgnoreIncompleteBranches() {
+        var report = readReport("incomplete-branch.lcov");
+
+        assertThat(report.aggregateValues())
+                .contains(new Coverage.CoverageBuilder()
+                        .withMetric(BRANCH)
+                        .withCovered(1)
+                        .withTotal(1)
+                        .build());
+        assertThat(report.getAllFileNodes())
+                .singleElement()
+                .satisfies(file -> assertThat(file)
+                        .hasOnlyCoveredLines(1, 2)
+                        .hasNoMissedLines()
+                        .hasPartiallyCoveredLines(new TreeMap<>()));
+    }
+
+    @Test
+    void shouldFailIfSourceFileIsMissing() {
+        assertThatExceptionOfType(ParsingException.class)
+                .isThrownBy(() -> readReport("missing-source-file.lcov"))
+                .withMessageContaining("SF:");
     }
 
     @Test
@@ -125,9 +173,11 @@ class LcovParserTest extends AbstractParserTest {
                         builder.withMetric(LINE).withCovered(3).withTotal(3).build(),
                         builder.withMetric(BRANCH).withCovered(3).withTotal(4).build());
 
-        assertThat(report.getAllFileNodes()).singleElement().satisfies(file -> {
-            assertThat(file.getCoveredLines()).containsExactly(1, 2, 3);
-            assertThat(file.getPartiallyCoveredLines()).isEqualTo(Map.of(3, 1));
-        });
+        assertThat(report.getAllFileNodes())
+                .singleElement()
+                .satisfies(file -> assertThat(file)
+                        .hasOnlyCoveredLines(1, 2, 3)
+                        .hasNoMissedLines()
+                        .hasPartiallyCoveredLines(new TreeMap<>(Map.of(3, 1))));
     }
 }
