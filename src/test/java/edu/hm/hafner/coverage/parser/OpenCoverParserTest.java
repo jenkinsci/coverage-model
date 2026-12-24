@@ -160,6 +160,18 @@ class OpenCoverParserTest extends AbstractParserTest {
                         new Value(LOC, 826));
     }
 
+    @Test
+    void shouldReadAllLinesOfMethod() {
+        var root = readReport("opencover-reporttotestsourcefiles.xml");
+
+        assertThat(root.getValue(LINE)).contains(Coverage.valueOf(LINE, "9/15"));
+        assertThat(root.getAllFileNodes())
+                .singleElement()
+                .satisfies(file -> assertThat(file)
+                        .hasOnlyCoveredLines(8, 9, 10, 22, 23, 25, 26, 28, 29)
+                        .hasOnlyMissedLines(13, 14, 16, 17, 19, 20));
+    }
+
     private void verifyLineCoverage(final FileNode a) {
         var children = a.getAll(METHOD).stream()
                 .filter(m ->
