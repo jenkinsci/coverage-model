@@ -200,9 +200,7 @@ public class MetricsParser extends CoverageParser {
             final StartElement startElement,
             final String fileName)
             throws XMLStreamException {
-        var methodName = getValueOf(startElement, NAME) + "#" + getValueOf(startElement, BEGIN_LINE);
-
-        var methodNode = createMethod(startElement, methodName);
+        var methodNode = createMethod(startElement);
         classNode.addChild(methodNode);
 
         while (reader.hasNext()) {
@@ -223,8 +221,8 @@ public class MetricsParser extends CoverageParser {
         throw createEofException(fileName);
     }
 
-    private MethodNode createMethod(final StartElement startElement, final String methodName) {
-        return new MethodNode(methodName, "", parseInteger(getValueOf(startElement, BEGIN_LINE)));
+    private MethodNode createMethod(final StartElement startElement) {
+        return new MethodNode(getValueOf(startElement, NAME), "", parseInteger(getValueOf(startElement, BEGIN_LINE)));
     }
 
     private void readValueCounter(final Node node, final StartElement startElement) {
