@@ -3,6 +3,7 @@ package edu.hm.hafner.coverage;
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import java.io.Serial;
 import java.util.Objects;
+import org.apache.commons.lang3.Strings;
 
 /**
  * A {@link Node} for a specific method.
@@ -12,6 +13,8 @@ import java.util.Objects;
 public final class MethodNode extends Node {
     @Serial
     private static final long serialVersionUID = -5765205034179396434L;
+
+    private static final String LINE_SEPARATOR = "#";
 
     private final String signature;
     private /* almost final */ String methodName; // @since 0.25.0
@@ -55,8 +58,43 @@ public final class MethodNode extends Node {
             methodName = getName();
             setName(methodName + signature);
         }
+        if (hasLineInId()) { // in old serializations, the line is part of the name
+            methodName = Strings.CS.removeEnd(methodName, getLineSuffix());
+            setName(methodName);
+        }
 
         return this;
+    }
+
+    /**
+     * Returns the unique ID of this node. Some tools do not report the signature of a method. Then the line number is
+     * part of the ID so that overloaded methods can be distinguished.
+     *
+     * @return the unique ID of this node
+     */
+    @Override
+    public String getId() {
+        return hasLineInId() ? getName() + getLineSuffix() : getName();
+    }
+
+    private boolean hasLineInId() {
+        return signature.isEmpty() && hasValidLineNumber();
+    }
+
+    private String getLineSuffix() {
+        return LINE_SEPARATOR + lineNumber;
+    }
+
+    @Override
+    public boolean matches(final Metric searchMetric, final String searchName) {
+        return getMetric() == searchMetric
+                && (getId().equals(searchName) || getName().equals(searchName));
+    }
+
+    @Override
+    public boolean matches(final Metric searchMetric, final int searchNameHashCode) {
+        return getMetric() == searchMetric
+                && (getId().hashCode() == searchNameHashCode || getName().hashCode() == searchNameHashCode);
     }
 
     @Override
