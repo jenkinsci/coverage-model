@@ -103,12 +103,10 @@ class CoberturaParserTest extends AbstractParserTest {
         var root = readReport("cobertura-js.xml", ProcessingMode.IGNORE_ERRORS);
 
         assertThat(root.getAllMethodNodes())
-                .hasSize(3)
-                .map(Node::getName)
                 .satisfiesExactly(
-                        first -> assertThat(first).isEqualTo("Foo()V"),
-                        second -> assertThat(second).isEqualTo("bar()V"),
-                        third -> assertThat(third).startsWith("bar-"));
+                        first -> assertThat(first).hasMethodName("Foo").hasId("Foo()V"),
+                        second -> assertThat(second).hasMethodName("bar").hasId("bar()V"),
+                        third -> assertThat(third).hasMethodName("bar").hasId("bar-1()V"));
     }
 
     @Test
@@ -117,11 +115,13 @@ class CoberturaParserTest extends AbstractParserTest {
         var root = readReport("cobertura-cpp.xml", ProcessingMode.IGNORE_ERRORS);
 
         assertThat(root.getAllMethodNodes())
-                .hasSize(2)
-                .map(Node::getName)
                 .satisfiesExactly(
-                        first -> assertThat(first).isEqualTo("calculate::[lambda][](int)"),
-                        second -> assertThat(second).startsWith("calculate::[lambda]-"));
+                        first -> assertThat(first)
+                                .hasMethodName("calculate::[lambda]")
+                                .hasId("calculate::[lambda][](int)"),
+                        second -> assertThat(second)
+                                .hasMethodName("calculate::[lambda]")
+                                .hasId("calculate::[lambda]-1[](int)"));
     }
 
     @Test
@@ -232,11 +232,13 @@ class CoberturaParserTest extends AbstractParserTest {
         assertThat(duplicateMethods.getAll(CLASS))
                 .extracting(Node::getName)
                 .containsExactly("VisualOn.Data.DataSourceProvider");
-        assertThat(duplicateMethods.getAll(METHOD))
-                .extracting(Node::getName)
-                .hasSize(2)
-                .contains("Enumerate()")
-                .contains("Enumerate-1()");
+        assertThat(duplicateMethods.getAllMethodNodes())
+                .allSatisfy(method -> assertThat(method)
+                        .hasName("Enumerate()")
+                        .hasMethodName("Enumerate")
+                        .hasSignature("()"))
+                .extracting(Node::getId)
+                .containsExactly("Enumerate()", "Enumerate-1()");
 
         assertThat(getLog().hasErrors()).isTrue();
         assertThat(getLog().getErrorMessages())
@@ -257,6 +259,17 @@ class CoberturaParserTest extends AbstractParserTest {
     void shouldHandleDuplicateInitMethodsInFailFastMode() {
         assertThatExceptionOfType(ParsingException.class)
                 .isThrownBy(() -> readReport("cobertura-duplicate-go-init-methods.xml", new CoberturaParser()));
+    }
+
+    @Test
+    @Issue("https://github.com/jenkinsci/coverage-model/issues/249")
+    void shouldNotChangeNameOfDuplicateInitMethods() {
+        var root = readReport("cobertura-duplicate-go-init-methods.xml", ProcessingMode.IGNORE_ERRORS);
+
+        assertThat(root.getAllMethodNodes())
+                .allSatisfy(method -> assertThat(method).hasMethodName("init").hasSignature("<0>"))
+                .extracting(Node::getId)
+                .containsExactly("init<0>", "init-1<0>", "init-2<0>");
     }
 
     @Test
