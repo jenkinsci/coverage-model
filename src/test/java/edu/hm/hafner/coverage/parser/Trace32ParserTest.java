@@ -8,6 +8,7 @@ import edu.hm.hafner.coverage.CoverageParser.ParsingException;
 import edu.hm.hafner.coverage.CoverageParser.ProcessingMode;
 import edu.hm.hafner.coverage.Metric;
 import edu.hm.hafner.coverage.Node;
+import java.io.StringReader;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
 
@@ -205,5 +206,49 @@ class Trace32ParserTest extends AbstractParserTest {
             assertThat(cov.getCovered()).isEqualTo(375);
             assertThat(cov.getMissed()).isEqualTo(149);
         });
+    }
+
+    @Test
+    void shouldReadCompleteFunctionNamesContainingXmlEntities() {
+        var report = """
+                <TRACE32><coverage><COVerage.EXPORT.ListFunc metric="stmt">
+                <module>
+                <tree>\\\\app\\math</tree><lines>10</lines><linesok>5</linesok><bytes>40</bytes><bytesok>20</bytesok>
+                <function>
+                <tree>\\\\app\\math\\max&lt;int&gt;</tree>
+                <lines>4</lines><linesok>4</linesok><bytes>16</bytes><bytesok>16</bytesok></function>
+                <function>
+                <tree>\\\\app\\math\\max&lt;float&gt;</tree>
+                <lines>6</lines><linesok>1</linesok><bytes>24</bytes><bytesok>4</bytesok></function>
+                <total>
+                <lines>10</lines><linesok>5</linesok><bytes>40</bytes><bytesok>20</bytesok></total>
+                </module></COVerage.EXPORT.ListFunc></coverage></TRACE32>
+                """;
+
+        var root = new Trace32Parser().parse(new StringReader(report), "trace32.xml", getLog());
+
+        assertThat(root.getAll(Metric.CLASS))
+                .extracting(Node::getName)
+                .containsExactlyInAnyOrder("app", "math", "max<int>", "max<float>", "TRACE32 Files");
+        assertThat(root.findClass("max<int>"))
+                .hasValueSatisfying(node -> assertThat(node.getValue(Metric.INSTRUCTION))
+                        .contains(Coverage.valueOf(Metric.INSTRUCTION, "4/4")));
+        assertThat(root.findClass("max<float>"))
+                .hasValueSatisfying(node -> assertThat(node.getValue(Metric.INSTRUCTION))
+                        .contains(Coverage.valueOf(Metric.INSTRUCTION, "1/6")));
+    }
+
+    @Test
+    void shouldReadReportWithoutWhitespaceBetweenElements() {
+        var report = "<TRACE32><coverage><COVerage.EXPORT.ListFunc metric=\"stmt\"><module><tree>app</tree>"
+                + "<function><tree>app\\main</tree><lines>4</lines><linesok>3</linesok></function>"
+                + "<total><lines>4</lines><linesok>3</linesok></total>"
+                + "</module></COVerage.EXPORT.ListFunc></coverage></TRACE32>";
+
+        var root = new Trace32Parser().parse(new StringReader(report), "trace32.xml", getLog());
+
+        assertThat(root.findClass("main"))
+                .hasValueSatisfying(node -> assertThat(node.getValue(Metric.INSTRUCTION))
+                        .contains(Coverage.valueOf(Metric.INSTRUCTION, "3/4")));
     }
 }

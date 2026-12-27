@@ -205,10 +205,9 @@ public class Trace32Parser extends CoverageParser {
                 event = xml.nextEvent();
                 continue;
             }
-            var data = xml.nextEvent().asCharacters().getData().trim();
             var tag = event.asStartElement().getName();
             if (tag.equals(TREE)) {
-                treeName = data.replace("\\\\", "").replace('\\', File.separatorChar);
+                treeName = xml.getElementText().trim().replace("\\\\", "").replace('\\', File.separatorChar);
             } else if (tag.equals(FUNCTION)) {
                 if (!readFunction) {
                     break;
@@ -216,7 +215,9 @@ public class Trace32Parser extends CoverageParser {
                 readMetric(xml, root, metric, FUNCTION, false);
             } else {
                 try {
-                    map.put(Fields.fromTag(tag.toString()), parseInteger(data));
+                    // Read the text of metric fields only, other elements (like total) might have children
+                    var field = Fields.fromTag(tag.toString());
+                    map.put(field, parseInteger(xml.getElementText().trim()));
                 } catch (IllegalArgumentException e) {
                     // Not a metric field, just continue
                 }
