@@ -15,7 +15,10 @@ import edu.hm.hafner.coverage.MethodNode;
 import edu.hm.hafner.coverage.ModuleNode;
 import edu.hm.hafner.coverage.Node;
 import edu.hm.hafner.coverage.Value;
+import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -207,11 +210,40 @@ class OpenCoverParserTest extends AbstractParserTest {
         var root = readReport("opencover-reporttotestsourcefiles.xml");
 
         assertThat(root.getValue(LINE)).contains(Coverage.valueOf(LINE, "9/15"));
+        // three of the six branches in line 10 are taken
         assertThat(root.getAllFileNodes())
                 .singleElement()
                 .satisfies(file -> assertThat(file)
                         .hasOnlyCoveredLines(8, 9, 10, 22, 23, 25, 26, 28, 29)
-                        .hasOnlyMissedLines(13, 14, 16, 17, 19, 20));
+                        .hasOnlyMissedLines(13, 14, 16, 17, 19, 20)
+                        .hasPartiallyCoveredLines(new TreeMap<>(Map.of(10, 3))));
+    }
+
+    @Test
+    void shouldCountBranchesRatherThanVisits() {
+        var root = readReport("opencover.xml", new OpenCoverParser());
+
+        assertThat(root.getAllFileNodes())
+                .filteredOn(file -> "FancyHelper.cs".equals(file.getName()))
+                .singleElement()
+                .satisfies(file -> {
+                    // both branches are taken
+                    assertThat(file.getCoveredOfLine(10)).isEqualTo(2);
+                    assertThat(file.getMissedOfLine(10)).isZero();
+                });
+        assertThat(root.getAllFileNodes())
+                .allSatisfy(file ->
+                        assertThat(Arrays.stream(file.getMissedCounters())).allMatch(missed -> missed >= 0));
+    }
+
+    @Test
+    void shouldCoverLineIfOneOfItsSequencePointsIsVisited() {
+        var root = readReport("opencover-withskippedmodules.xml");
+
+        // line 38 has one visited sequence point and one that is not visited
+        assertThat(root.findFile("MemoryManager.cs"))
+                .hasValueSatisfying(file ->
+                        assertThat(file.getCoveredLines()).contains(37, 38, 40).doesNotContain(39));
     }
 
     private void verifyLineCoverage(final FileNode a) {

@@ -27,7 +27,6 @@ import javax.xml.stream.XMLStreamException;
 import javax.xml.stream.events.StartElement;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.tuple.MutablePair;
-import org.apache.commons.lang3.tuple.Pair;
 
 /** A parser which parses reports made by OpenCover into a Java Object Model. */
 @SuppressWarnings({"checkstyle:ClassDataAbstractionCoupling", "PMD.GodClass"})
@@ -193,30 +192,19 @@ public class OpenCoverParser extends CoverageParser {
         methodNode.addValue(branchCoverage);
         methodNode.addValue(instructionCoverage);
         methodNode.addValue(new Value(Metric.CYCLOMATIC_COMPLEXITY, method.getComplexity()));
-        Map<Integer, Pair<Integer, Integer>> points = new LinkedHashMap<>();
 
-        // Line coverage only
+        Map<Integer, LineCoverage> lines = new LinkedHashMap<>();
         for (var sequencePoint : method.getSequencePoints()) {
-            points.put(sequencePoint.getLineNumber(), Pair.of(sequencePoint.getHint(), 0));
+            lines.computeIfAbsent(sequencePoint.getLineNumber(), line -> new LineCoverage())
+                    .addSequencePoint(sequencePoint.isVisited());
         }
-
-        // Branch coverage (update existing line coverage)
         for (var branchPoint : method.getBranchPoints()) {
-            if (points.containsKey(branchPoint.getLineNumber())) {
-                points.put(
-                        branchPoint.getLineNumber(),
-                        Pair.of(points.get(branchPoint.getLineNumber()).getLeft(), branchPoint.getRight()));
+            var line = lines.get(branchPoint.getLineNumber());
+            if (line != null) {
+                line.addBranchPoint(branchPoint.isVisited());
             }
         }
-
-        // Create all counters for each point
-        for (var point : points.entrySet()) {
-            addLineAndBranchCounters(
-                    fileNode,
-                    point.getKey(),
-                    point.getValue().getLeft(),
-                    point.getValue().getRight());
-        }
+        lines.forEach((lineNumber, line) -> addLineAndBranchCounters(fileNode, lineNumber, line));
     }
 
     @SuppressWarnings("PMD.CognitiveComplexity")
@@ -330,25 +318,22 @@ public class OpenCoverParser extends CoverageParser {
                 }
             } else if (event.isEndElement()) {
                 var endElement = event.asEndElement();
-                if (BRANCH_POINT.equals(endElement.getName()) || BRANCH_POINTS.equals(endElement.getName())) {
+                if (BRANCH_POINTS.equals(endElement.getName())) {
                     break;
                 }
             }
         }
     }
 
-    private void addLineAndBranchCounters(
-            final FileNode fileNode, final int lineNumber, final int coveredInstructions, final int coveredBranches) {
-        int missed;
-        int covered;
-        if (coveredBranches == 0) { // only instruction coverage found
-            covered = coveredInstructions > 0 ? 1 : 0;
-            missed = covered > 0 ? 0 : 1;
+    private void addLineAndBranchCounters(final FileNode fileNode, final int lineNumber, final LineCoverage line) {
+        if (line.isExecuted() && line.getCoveredBranches() == 0) {
+            // the line itself is covered, even if none of its branches has been taken
+            addCounters(fileNode, lineNumber, 1, line.getMissedBranches());
+        } else if (line.hasBranches()) {
+            addCounters(fileNode, lineNumber, line.getCoveredBranches(), line.getMissedBranches());
         } else {
-            covered = coveredBranches;
-            missed = coveredBranches - coveredInstructions;
+            addCounters(fileNode, lineNumber, 0, 1);
         }
-        addCounters(fileNode, lineNumber, covered, missed);
     }
 
     @SuppressFBWarnings("NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE")
@@ -393,8 +378,43 @@ public class OpenCoverParser extends CoverageParser {
             return getLeft();
         }
 
-        Integer getHint() {
-            return getRight();
+        boolean isVisited() {
+            return getRight() > 0;
+        }
+    }
+
+    /** Coverage of a single line, which can have several sequence points and branch points. */
+    private static class LineCoverage {
+        private boolean executed;
+        private int coveredBranches;
+        private int missedBranches;
+
+        void addSequencePoint(final boolean isVisited) {
+            executed = executed || isVisited;
+        }
+
+        void addBranchPoint(final boolean isVisited) {
+            if (isVisited) {
+                coveredBranches++;
+            } else {
+                missedBranches++;
+            }
+        }
+
+        boolean isExecuted() {
+            return executed;
+        }
+
+        boolean hasBranches() {
+            return coveredBranches + missedBranches > 0;
+        }
+
+        int getCoveredBranches() {
+            return coveredBranches;
+        }
+
+        int getMissedBranches() {
+            return missedBranches;
         }
     }
 
