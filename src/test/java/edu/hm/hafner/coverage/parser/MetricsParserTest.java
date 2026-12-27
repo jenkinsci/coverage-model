@@ -9,6 +9,7 @@ import edu.hm.hafner.coverage.ClassNode;
 import edu.hm.hafner.coverage.CoverageParser;
 import edu.hm.hafner.coverage.CoverageParser.ParsingException;
 import edu.hm.hafner.coverage.CoverageParser.ProcessingMode;
+import edu.hm.hafner.coverage.MethodNode;
 import edu.hm.hafner.coverage.Metric;
 import edu.hm.hafner.coverage.MetricAggregation;
 import edu.hm.hafner.coverage.Node;
@@ -154,11 +155,13 @@ class MetricsParserTest extends AbstractParserTest {
                 .satisfies(classNode -> assertThat(classNode.getChildren()).hasSize(2))
                 .satisfies(classNode -> assertThat(classNode.getChildren())
                         .element(0)
-                        .satisfies(methodNode -> assertThat(methodNode).hasName("IterableCondition#205"))
+                        .satisfies(methodNode -> assertThat(methodNode)
+                                .hasName("IterableCondition")
+                                .hasId("IterableCondition#205"))
                         .satisfies(methodNode -> assertThat(methodNode).hasNoValueMetrics()))
                 .satisfies(classNode -> assertThat(classNode.getChildren())
                         .element(1)
-                        .satisfies(methodNode -> checkMethod(methodNode, "isNotEmpty#216", COGNITIVE_COMPLEXITY, 0)));
+                        .satisfies(methodNode -> checkMethod(methodNode, "isNotEmpty", 216, COGNITIVE_COMPLEXITY, 0)));
     }
 
     private void checkEnsure(final Node node) {
@@ -169,10 +172,10 @@ class MetricsParserTest extends AbstractParserTest {
                 .satisfies(classNode -> assertThat(classNode.getChildren())
                         .hasSize(1)
                         .first()
-                        .satisfies(methodNode -> checkMethod(methodNode, "that#47", COGNITIVE_COMPLEXITY, 0))
-                        .satisfies(methodNode -> checkMethod(methodNode, "that#47", CYCLOMATIC_COMPLEXITY, 1))
-                        .satisfies(methodNode -> checkMethod(methodNode, "that#47", NCSS, 2))
-                        .satisfies(methodNode -> checkMethod(methodNode, "that#47", NPATH_COMPLEXITY, 1)));
+                        .satisfies(methodNode -> checkMethod(methodNode, "that", 47, COGNITIVE_COMPLEXITY, 0))
+                        .satisfies(methodNode -> checkMethod(methodNode, "that", 47, CYCLOMATIC_COMPLEXITY, 1))
+                        .satisfies(methodNode -> checkMethod(methodNode, "that", 47, NCSS, 2))
+                        .satisfies(methodNode -> checkMethod(methodNode, "that", 47, NPATH_COMPLEXITY, 1)));
     }
 
     private void checkFilteredLog(final Node fileNode) {
@@ -186,18 +189,27 @@ class MetricsParserTest extends AbstractParserTest {
                 .satisfies(classNode -> assertThat(classNode.getChildren()).hasSize(3))
                 .satisfies(classNode -> assertThat(classNode.getChildren())
                         .element(0)
-                        .satisfies(methodNode -> checkMethod(methodNode, "FilteredLog#41", CYCLOMATIC_COMPLEXITY, 1)))
+                        .satisfies(methodNode -> checkMethod(methodNode, "FilteredLog", 41, CYCLOMATIC_COMPLEXITY, 1)))
                 .satisfies(classNode -> assertThat(classNode.getChildren())
                         .element(1)
-                        .satisfies(methodNode -> checkMethod(methodNode, "FilteredLog#51", NCSS, 2)))
+                        .satisfies(methodNode -> checkMethod(methodNode, "FilteredLog", 51, NCSS, 2)))
                 .satisfies(classNode -> assertThat(classNode.getChildren())
                         .element(2)
-                        .satisfies(methodNode -> checkMethod(methodNode, "FilteredLog#63", NPATH_COMPLEXITY, 1)));
+                        .satisfies(methodNode -> checkMethod(methodNode, "FilteredLog", 63, NPATH_COMPLEXITY, 1)));
     }
 
-    private void checkMethod(final Node methodNode, final String name, final Metric metric, final int expected) {
-        assertThat(methodNode).hasName(name).hasValueMetrics(metric);
-        assertThat(methodNode.getValue(metric)).contains(new Value(metric, expected));
+    private void checkMethod(
+            final Node node, final String name, final int line, final Metric metric, final int expected) {
+        assertThat(node)
+                .isInstanceOfSatisfying(
+                        MethodNode.class,
+                        methodNode -> assertThat(methodNode)
+                                .hasName(name)
+                                .hasMethodName(name)
+                                .hasLineNumber(line)
+                                .hasId(name + "#" + line)
+                                .hasValueMetrics(metric));
+        assertThat(node.getValue(metric)).contains(new Value(metric, expected));
     }
 
     @Test

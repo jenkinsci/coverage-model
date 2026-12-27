@@ -518,7 +518,8 @@ public abstract class Node implements Serializable {
     }
 
     /**
-     * Searches for a method within this node that has the given name and signature.
+     * Searches for a method within this node that has the given name and signature. If the signature is empty because
+     * the tool does not report it, then the result is not unique for overloaded methods.
      *
      * @param searchName the name of the method
      * @param searchSignature the signature of the method
