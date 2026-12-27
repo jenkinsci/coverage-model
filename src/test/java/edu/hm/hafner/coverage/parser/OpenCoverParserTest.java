@@ -29,7 +29,13 @@ import org.junitpioneer.jupiter.Issue;
 
 @DefaultLocale("en")
 class OpenCoverParserTest extends AbstractParserTest {
+    @Override
+    CoverageParser createParser(final ProcessingMode processingMode) {
+        return new OpenCoverParser(processingMode);
+    }
+
     @Test
+    @Issue("https://github.com/jenkinsci/coverage-model/issues/404")
     void shouldReadCompleteMethodNamesContainingXmlEntities() {
         var report = """
                 <CoverageSession><Modules><Module><ModuleName>Example</ModuleName>
@@ -50,9 +56,23 @@ class OpenCoverParserTest extends AbstractParserTest {
                         "List`1<String> Example::Get()");
     }
 
-    @Override
-    CoverageParser createParser(final ProcessingMode processingMode) {
-        return new OpenCoverParser(processingMode);
+    @Test
+    @Issue("https://github.com/jenkinsci/coverage-model/issues/404")
+    void shouldReadDistinctNestedClassesInTheSameFile() {
+        var report = """
+                <CoverageSession><Modules><Module><ModuleName>Example</ModuleName>
+                <Files><File uid="1" fullPath="Example.cs"/></Files><Classes>
+                <Class><FullName>E/&lt;&gt;c__A</FullName><Methods>
+                <Method cyclomaticComplexity="1"><Name>First</Name><FileRef uid="1"/></Method>
+                </Methods></Class>
+                <Class><FullName>E/&lt;&gt;c__B</FullName><Methods>
+                <Method cyclomaticComplexity="1"><Name>Second</Name><FileRef uid="1"/></Method>
+                </Methods></Class>
+                </Classes></Module></Modules></CoverageSession>
+                """;
+        var tree = new OpenCoverParser().parse(new StringReader(report), "example.xml", getLog());
+        assertThat(tree.getAll(CLASS)).extracting(Node::getName).containsExactlyInAnyOrder("E.<>c__A", "E.<>c__B");
+        assertThat(tree.getAll(METHOD)).hasSize(2);
     }
 
     @Test
