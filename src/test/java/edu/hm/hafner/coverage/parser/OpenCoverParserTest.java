@@ -157,10 +157,11 @@ class OpenCoverParserTest extends AbstractParserTest {
                         Coverage.valueOf(MODULE, "2/2"),
                         Coverage.valueOf(PACKAGE, "1/1"),
                         Coverage.valueOf(METHOD, "90/103"),
+                        Coverage.valueOf(LINE, "722/735"),
                         Coverage.valueOf(BRANCH, "322/379"),
                         Coverage.valueOf(INSTRUCTION, "807/826"),
                         new Value(CYCLOMATIC_COMPLEXITY, 256),
-                        new Value(LOC, 826));
+                        new Value(LOC, 735));
     }
 
     @Test
@@ -241,9 +242,20 @@ class OpenCoverParserTest extends AbstractParserTest {
         var root = readReport("opencover-withskippedmodules.xml");
 
         // line 38 has one visited sequence point and one that is not visited
-        assertThat(root.findFile("MemoryManager.cs"))
-                .hasValueSatisfying(file ->
-                        assertThat(file.getCoveredLines()).contains(37, 38, 40).doesNotContain(39));
+        var methodName =
+                "System.Void OpenCover.Framework.Manager.MemoryManager::AllocateMemoryBuffer(System.Int32,System.UInt32)";
+        assertThat(root.findFile("MemoryManager.cs")).hasValueSatisfying(file -> {
+            assertThat(file.getCoveredLines()).contains(37, 38, 40).doesNotContain(39);
+            assertThat(file.findMethod(methodName, methodName))
+                    .hasValueSatisfying(method -> assertThat(method)
+                            .hasValues(
+                                    createLineCoverage(14, 0),
+                                    new CoverageBuilder()
+                                            .withMetric(INSTRUCTION)
+                                            .withCovered(14)
+                                            .withMissed(1)
+                                            .build()));
+        });
     }
 
     private void verifyLineCoverage(final FileNode a) {
