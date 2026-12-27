@@ -92,7 +92,18 @@ class OpenCoverParserTest extends AbstractParserTest {
 
     @Test
     void shouldReadWithMissingSourceLine() {
-        readReport("opencover-missing-source-line.xml", new OpenCoverParser(ProcessingMode.IGNORE_ERRORS));
+        var root = readReport("opencover-missing-source-line.xml", new OpenCoverParser(ProcessingMode.IGNORE_ERRORS));
+
+        // without line numbers, there are no lines that could be counted
+        assertThat(root.aggregateValues())
+                .contains(
+                        Coverage.nullObject(LINE),
+                        Coverage.valueOf(INSTRUCTION, "1/1"),
+                        Coverage.valueOf(METHOD, "1/1"),
+                        new Value(LOC, 0));
+        assertThat(root.getAllFileNodes())
+                .singleElement()
+                .satisfies(file -> assertThat(file).hasNoCoveredLines().hasNoMissedLines());
     }
 
     @Test
@@ -290,13 +301,7 @@ class OpenCoverParserTest extends AbstractParserTest {
             assertThat(file.getCoveredLines()).contains(37, 38, 40).doesNotContain(39);
             assertThat(file.findMethod(methodName, methodName))
                     .hasValueSatisfying(method -> assertThat(method)
-                            .hasValues(
-                                    createLineCoverage(14, 0),
-                                    new CoverageBuilder()
-                                            .withMetric(INSTRUCTION)
-                                            .withCovered(14)
-                                            .withMissed(1)
-                                            .build()));
+                            .hasValues(createLineCoverage(14, 0), Coverage.valueOf(INSTRUCTION, "14/15")));
         });
     }
 
