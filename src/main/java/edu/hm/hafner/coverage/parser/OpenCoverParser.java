@@ -174,25 +174,6 @@ public class OpenCoverParser extends CoverageParser {
     }
 
     private void createPoints(final FileNode fileNode, final ClassNode classNode, final CoverageMethod method) {
-        var methodNode = classNode.createMethodNode(method.getMethodName(), method.getMethodName());
-        var builder = new CoverageBuilder();
-        var branchCoverage = builder.withMetric(Metric.BRANCH)
-                .withCovered(method.getBranchCovered())
-                .withMissed(method.getBranchMissed())
-                .build();
-        var instructionCoverage = builder.withMetric(Metric.INSTRUCTION)
-                .withCovered(method.getInstructionCovered())
-                .withMissed(method.getInstructionMissed())
-                .build();
-        var lineCoverage = builder.withMetric(Metric.LINE)
-                .withCovered(method.getInstructionCovered())
-                .withMissed(method.getInstructionMissed())
-                .build();
-        methodNode.addValue(lineCoverage);
-        methodNode.addValue(branchCoverage);
-        methodNode.addValue(instructionCoverage);
-        methodNode.addValue(new Value(Metric.CYCLOMATIC_COMPLEXITY, method.getComplexity()));
-
         Map<Integer, LineCoverage> lines = new LinkedHashMap<>();
         for (var sequencePoint : method.getSequencePoints()) {
             lines.computeIfAbsent(sequencePoint.getLineNumber(), line -> new LineCoverage())
@@ -205,6 +186,29 @@ public class OpenCoverParser extends CoverageParser {
             }
         }
         lines.forEach((lineNumber, line) -> addLineAndBranchCounters(fileNode, lineNumber, line));
+
+        var coveredLines =
+                (int) lines.values().stream().filter(LineCoverage::isExecuted).count();
+        var missedLines = lines.size() - coveredLines;
+
+        var methodNode = classNode.createMethodNode(method.getMethodName(), method.getMethodName());
+        var builder = new CoverageBuilder();
+        var branchCoverage = builder.withMetric(Metric.BRANCH)
+                .withCovered(method.getBranchCovered())
+                .withMissed(method.getBranchMissed())
+                .build();
+        var instructionCoverage = builder.withMetric(Metric.INSTRUCTION)
+                .withCovered(method.getInstructionCovered())
+                .withMissed(method.getInstructionMissed())
+                .build();
+        var lineCoverage = builder.withMetric(Metric.LINE)
+                .withCovered(coveredLines)
+                .withMissed(missedLines)
+                .build();
+        methodNode.addValue(lineCoverage);
+        methodNode.addValue(branchCoverage);
+        methodNode.addValue(instructionCoverage);
+        methodNode.addValue(new Value(Metric.CYCLOMATIC_COMPLEXITY, method.getComplexity()));
     }
 
     @SuppressWarnings("PMD.CognitiveComplexity")

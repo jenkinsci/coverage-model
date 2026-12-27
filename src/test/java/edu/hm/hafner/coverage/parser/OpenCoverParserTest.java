@@ -92,7 +92,18 @@ class OpenCoverParserTest extends AbstractParserTest {
 
     @Test
     void shouldReadWithMissingSourceLine() {
-        readReport("opencover-missing-source-line.xml", new OpenCoverParser(ProcessingMode.IGNORE_ERRORS));
+        var root = readReport("opencover-missing-source-line.xml", new OpenCoverParser(ProcessingMode.IGNORE_ERRORS));
+
+        // without line numbers, there are no lines that could be counted
+        assertThat(root.aggregateValues())
+                .contains(
+                        Coverage.nullObject(LINE),
+                        Coverage.valueOf(INSTRUCTION, "1/1"),
+                        Coverage.valueOf(METHOD, "1/1"),
+                        new Value(LOC, 0));
+        assertThat(root.getAllFileNodes())
+                .singleElement()
+                .satisfies(file -> assertThat(file).hasNoCoveredLines().hasNoMissedLines());
     }
 
     @Test
@@ -199,10 +210,11 @@ class OpenCoverParserTest extends AbstractParserTest {
                         Coverage.valueOf(MODULE, "2/2"),
                         Coverage.valueOf(PACKAGE, "1/1"),
                         Coverage.valueOf(METHOD, "99/112"),
+                        Coverage.valueOf(LINE, "735/748"),
                         Coverage.valueOf(BRANCH, "336/394"),
                         Coverage.valueOf(INSTRUCTION, "820/839"),
                         new Value(CYCLOMATIC_COMPLEXITY, 268),
-                        new Value(LOC, 839));
+                        new Value(LOC, 748));
     }
 
     @Test
@@ -283,9 +295,14 @@ class OpenCoverParserTest extends AbstractParserTest {
         var root = readReport("opencover-withskippedmodules.xml");
 
         // line 38 has one visited sequence point and one that is not visited
-        assertThat(root.findFile("MemoryManager.cs"))
-                .hasValueSatisfying(file ->
-                        assertThat(file.getCoveredLines()).contains(37, 38, 40).doesNotContain(39));
+        var methodName =
+                "System.Void OpenCover.Framework.Manager.MemoryManager::AllocateMemoryBuffer(System.Int32,System.UInt32)";
+        assertThat(root.findFile("MemoryManager.cs")).hasValueSatisfying(file -> {
+            assertThat(file.getCoveredLines()).contains(37, 38, 40).doesNotContain(39);
+            assertThat(file.findMethod(methodName, methodName))
+                    .hasValueSatisfying(method -> assertThat(method)
+                            .hasValues(createLineCoverage(14, 0), Coverage.valueOf(INSTRUCTION, "14/15")));
+        });
     }
 
     private void verifyLineCoverage(final FileNode a) {
