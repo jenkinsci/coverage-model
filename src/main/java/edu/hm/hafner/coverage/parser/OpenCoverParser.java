@@ -17,6 +17,7 @@ import java.io.Serial;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -164,17 +165,16 @@ public class OpenCoverParser extends CoverageParser {
 
     private void createClassWithMethods(final CoverageClassHolder clazz, final FileNode fileNode) {
         var classNode = fileNode.createClassNode(clazz.getClassName());
+        var fullNames = new HashSet<String>();
         for (var method : clazz.getMethods()) {
-            if (classNode
-                    .findMethod(method.getMethodName(), method.getMethodName())
-                    .isEmpty()) {
+            if (fullNames.add(method.getFullName())) {
                 createPoints(fileNode, classNode, method);
             }
         }
     }
 
     private void createPoints(final FileNode fileNode, final ClassNode classNode, final CoverageMethod method) {
-        var methodNode = classNode.createMethodNode(method.getMethodName(), method.getMethodName());
+        var methodNode = classNode.createUniqueMethodNode(method.getMethodName(), method.getSignature());
         var builder = new CoverageBuilder();
         var branchCoverage = builder.withMetric(Metric.BRANCH)
                 .withCovered(method.getBranchCovered())
@@ -244,7 +244,7 @@ public class OpenCoverParser extends CoverageParser {
             if (event.isStartElement()) {
                 var nextElement = event.asStartElement();
                 if (METHOD_NAME.equals(nextElement.getName())) {
-                    coverageMethod.setMethodName(reader.getElementText());
+                    coverageMethod.setFullName(reader.getElementText());
                 }
                 if (SUMMARY.equals(nextElement.getName())) {
                     readMethodSummary(coverageMethod, nextElement);
@@ -419,7 +419,10 @@ public class OpenCoverParser extends CoverageParser {
 
     @SuppressWarnings("PMD.DataClass")
     private static class CoverageMethod {
-        private String methodName = StringUtils.EMPTY;
+        private static final String CLASS_SEPARATOR = "::";
+        private static final String PARAMETERS_START = "(";
+
+        private String fullName = StringUtils.EMPTY;
         private String fileId = StringUtils.EMPTY;
         private int instructionCovered;
         private int instructionMissed;
@@ -429,12 +432,32 @@ public class OpenCoverParser extends CoverageParser {
         private final List<CoverageHint> sequencePoints = new ArrayList<>();
         private final List<CoverageHint> branchPoints = new ArrayList<>();
 
-        String getMethodName() {
-            return methodName;
+        /**
+         * Returns the full name of the method as reported by OpenCover: {@code ReturnType
+         * Namespace.Class::Name(Types)}.
+         *
+         * @return the full name
+         */
+        String getFullName() {
+            return fullName;
         }
 
-        void setMethodName(final String methodName) {
-            this.methodName = methodName;
+        void setFullName(final String fullName) {
+            this.fullName = fullName;
+        }
+
+        String getMethodName() {
+            return StringUtils.substringBefore(getNameWithParameters(), PARAMETERS_START);
+        }
+
+        String getSignature() {
+            return getNameWithParameters().substring(getMethodName().length());
+        }
+
+        private String getNameWithParameters() {
+            return fullName.contains(CLASS_SEPARATOR)
+                    ? StringUtils.substringAfter(fullName, CLASS_SEPARATOR)
+                    : fullName;
         }
 
         String getFileId() {

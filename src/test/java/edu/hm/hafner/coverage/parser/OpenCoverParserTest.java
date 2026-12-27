@@ -50,10 +50,58 @@ class OpenCoverParserTest extends AbstractParserTest {
         assertThat(tree.getAll(CLASS)).extracting(Node::getName).containsExactly("Example<String>");
         assertThat(tree.getAll(METHOD))
                 .extracting(node -> ((MethodNode) node).getMethodName())
-                .containsExactlyInAnyOrder(
-                        "System.Boolean Example::<First>b__1()",
-                        "System.Boolean Example::<Second>b__2()",
-                        "List`1<String> Example::Get()");
+                .containsExactly("<First>b__1", "<Second>b__2", "Get");
+    }
+
+    @Test
+    void shouldSplitNameAndSignature() {
+        var root = readMethods(
+                "System.Int32 Example::Sum(System.Int32,System.Int32)",
+                "System.Int32 Example::Sum(System.Int32)",
+                "System.Void Example::.ctor()",
+                "System.Void Example::Run(method System.Void *(System.Int32))",
+                "WithoutClass");
+
+        assertThat(root.getAllMethodNodes())
+                .satisfiesExactly(
+                        method -> assertThat(method)
+                                .hasName("Sum(System.Int32,System.Int32)")
+                                .hasMethodName("Sum")
+                                .hasSignature("(System.Int32,System.Int32)"),
+                        method -> assertThat(method).hasMethodName("Sum").hasSignature("(System.Int32)"),
+                        method -> assertThat(method).hasMethodName(".ctor").hasSignature("()"),
+                        method -> assertThat(method)
+                                .hasMethodName("Run")
+                                .hasSignature("(method System.Void *(System.Int32))"),
+                        method ->
+                                assertThat(method).hasMethodName("WithoutClass").hasSignature(""));
+    }
+
+    @Test
+    void shouldKeepMethodsThatDifferOnlyInTheReturnType() {
+        var root = readMethods(
+                "System.Int32 Example::op_Explicit(Example)",
+                "System.String Example::op_Explicit(Example)",
+                "System.String Example::op_Explicit(Example)");
+
+        assertThat(root.getAllMethodNodes())
+                .allSatisfy(method ->
+                        assertThat(method).hasMethodName("op_Explicit").hasSignature("(Example)"))
+                .extracting(Node::getId)
+                .containsExactly("op_Explicit(Example)", "op_Explicit-1(Example)");
+    }
+
+    private ModuleNode readMethods(final String... fullNames) {
+        var methods = Arrays.stream(fullNames)
+                .map("<Method cyclomaticComplexity=\"1\"><Name>%s</Name><FileRef uid=\"1\"/></Method>"::formatted)
+                .collect(Collectors.joining());
+        var report = """
+                <CoverageSession><Modules><Module><ModuleName>Example</ModuleName>
+                <Files><File uid="1" fullPath="Example.cs"/></Files><Classes><Class>
+                <FullName>Example</FullName><Methods>METHODS</Methods>
+                </Class></Classes></Module></Modules></CoverageSession>
+                """.replace("METHODS", methods);
+        return new OpenCoverParser().parse(new StringReader(report), "example.xml", getLog());
     }
 
     @Test
@@ -290,9 +338,7 @@ class OpenCoverParserTest extends AbstractParserTest {
 
     private void verifyLineCoverage(final FileNode a) {
         var children = a.getAll(METHOD).stream()
-                .filter(m ->
-                        "System.Boolean MyLogging.FancyClass::get_IsMyCodeWrittenWell()System.Boolean MyLogging.FancyClass::get_IsMyCodeWrittenWell()"
-                                .equals(m.getName()))
+                .filter(m -> "get_IsMyCodeWrittenWell()".equals(m.getName()))
                 .collect(Collectors.toList());
 
         assertThat(children)
@@ -301,9 +347,9 @@ class OpenCoverParserTest extends AbstractParserTest {
                 .isInstanceOfSatisfying(
                         MethodNode.class,
                         m -> assertThat(m)
-                                .hasName(
-                                        "System.Boolean MyLogging.FancyClass::get_IsMyCodeWrittenWell()System.Boolean MyLogging.FancyClass::get_IsMyCodeWrittenWell()")
-                                .hasSignature("System.Boolean MyLogging.FancyClass::get_IsMyCodeWrittenWell()")
+                                .hasName("get_IsMyCodeWrittenWell()")
+                                .hasMethodName("get_IsMyCodeWrittenWell")
+                                .hasSignature("()")
                                 .hasValues(
                                         createLineCoverage(1, 0),
                                         createBranchCoverage(1, 1),
