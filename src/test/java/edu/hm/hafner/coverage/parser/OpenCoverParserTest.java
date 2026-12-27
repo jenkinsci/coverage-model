@@ -15,6 +15,7 @@ import edu.hm.hafner.coverage.MethodNode;
 import edu.hm.hafner.coverage.ModuleNode;
 import edu.hm.hafner.coverage.Node;
 import edu.hm.hafner.coverage.Value;
+import java.io.StringReader;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
@@ -31,6 +32,47 @@ class OpenCoverParserTest extends AbstractParserTest {
     @Override
     CoverageParser createParser(final ProcessingMode processingMode) {
         return new OpenCoverParser(processingMode);
+    }
+
+    @Test
+    @Issue("https://github.com/jenkinsci/coverage-model/issues/404")
+    void shouldReadCompleteMethodNamesContainingXmlEntities() {
+        var report = """
+                <CoverageSession><Modules><Module><ModuleName>Example</ModuleName>
+                <Files><File uid="1" fullPath="Example.cs"/></Files><Classes><Class>
+                <FullName>Example&lt;String&gt;</FullName><Methods>
+                <Method cyclomaticComplexity="1"><Name>System.Boolean Example::&lt;First&gt;b__1()</Name><FileRef uid="1"/></Method>
+                <Method cyclomaticComplexity="1"><Name>System.Boolean Example::&lt;Second&gt;b__2()</Name><FileRef uid="1"/></Method>
+                <Method cyclomaticComplexity="1"><Name>List`1&lt;String&gt; Example::Get()</Name><FileRef uid="1"/></Method>
+                </Methods></Class></Classes></Module></Modules></CoverageSession>
+                """;
+        var tree = new OpenCoverParser().parse(new StringReader(report), "example.xml", getLog());
+        assertThat(tree.getAll(CLASS)).extracting(Node::getName).containsExactly("Example<String>");
+        assertThat(tree.getAll(METHOD))
+                .extracting(node -> ((MethodNode) node).getMethodName())
+                .containsExactlyInAnyOrder(
+                        "System.Boolean Example::<First>b__1()",
+                        "System.Boolean Example::<Second>b__2()",
+                        "List`1<String> Example::Get()");
+    }
+
+    @Test
+    @Issue("https://github.com/jenkinsci/coverage-model/issues/404")
+    void shouldReadDistinctNestedClassesInTheSameFile() {
+        var report = """
+                <CoverageSession><Modules><Module><ModuleName>Example</ModuleName>
+                <Files><File uid="1" fullPath="Example.cs"/></Files><Classes>
+                <Class><FullName>E/&lt;&gt;c__A</FullName><Methods>
+                <Method cyclomaticComplexity="1"><Name>First</Name><FileRef uid="1"/></Method>
+                </Methods></Class>
+                <Class><FullName>E/&lt;&gt;c__B</FullName><Methods>
+                <Method cyclomaticComplexity="1"><Name>Second</Name><FileRef uid="1"/></Method>
+                </Methods></Class>
+                </Classes></Module></Modules></CoverageSession>
+                """;
+        var tree = new OpenCoverParser().parse(new StringReader(report), "example.xml", getLog());
+        assertThat(tree.getAll(CLASS)).extracting(Node::getName).containsExactlyInAnyOrder("E.<>c__A", "E.<>c__B");
+        assertThat(tree.getAll(METHOD)).hasSize(2);
     }
 
     @Test
@@ -150,18 +192,18 @@ class OpenCoverParserTest extends AbstractParserTest {
         assertThat(module.getAll(PACKAGE)).hasSize(1);
         assertThat(module.getAll(FILE)).hasSize(25);
         assertThat(module.getAll(CLASS)).hasSize(15);
-        assertThat(module.getAll(METHOD)).hasSize(103);
+        assertThat(module.getAll(METHOD)).hasSize(112);
 
         assertThat(module.aggregateValues())
                 .contains(
                         Coverage.valueOf(MODULE, "2/2"),
                         Coverage.valueOf(PACKAGE, "1/1"),
-                        Coverage.valueOf(METHOD, "90/103"),
-                        Coverage.valueOf(LINE, "722/735"),
-                        Coverage.valueOf(BRANCH, "322/379"),
-                        Coverage.valueOf(INSTRUCTION, "807/826"),
-                        new Value(CYCLOMATIC_COMPLEXITY, 256),
-                        new Value(LOC, 735));
+                        Coverage.valueOf(METHOD, "99/112"),
+                        Coverage.valueOf(LINE, "735/748"),
+                        Coverage.valueOf(BRANCH, "336/394"),
+                        Coverage.valueOf(INSTRUCTION, "820/839"),
+                        new Value(CYCLOMATIC_COMPLEXITY, 268),
+                        new Value(LOC, 748));
     }
 
     @Test

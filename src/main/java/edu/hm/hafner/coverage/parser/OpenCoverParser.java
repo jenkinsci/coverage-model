@@ -220,7 +220,7 @@ public class OpenCoverParser extends CoverageParser {
             if (event.isStartElement()) {
                 var nextElement = event.asStartElement();
                 if (CLASS_NAME.equals(nextElement.getName())) {
-                    className = reader.nextEvent().asCharacters().getData();
+                    className = reader.getElementText();
                 }
                 // Only add visited methods
                 var visited = nextElement.getAttributeByName(METHOD_VISITED);
@@ -248,8 +248,7 @@ public class OpenCoverParser extends CoverageParser {
             if (event.isStartElement()) {
                 var nextElement = event.asStartElement();
                 if (METHOD_NAME.equals(nextElement.getName())) {
-                    coverageMethod.setMethodName(
-                            reader.nextEvent().asCharacters().getData());
+                    coverageMethod.setMethodName(reader.getElementText());
                 }
                 if (SUMMARY.equals(nextElement.getName())) {
                     readMethodSummary(coverageMethod, nextElement);
