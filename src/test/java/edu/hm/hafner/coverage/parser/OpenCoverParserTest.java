@@ -149,18 +149,18 @@ class OpenCoverParserTest extends AbstractParserTest {
         assertThat(module.getAll(MODULE)).hasSize(2);
         assertThat(module.getAll(PACKAGE)).hasSize(1);
         assertThat(module.getAll(FILE)).hasSize(25);
-        assertThat(module.getAll(CLASS)).hasSize(15);
-        assertThat(module.getAll(METHOD)).hasSize(103);
+        assertThat(module.getAll(CLASS)).hasSize(31);
+        assertThat(module.getAll(METHOD)).hasSize(156);
 
         assertThat(module.aggregateValues())
                 .contains(
                         Coverage.valueOf(MODULE, "2/2"),
                         Coverage.valueOf(PACKAGE, "1/1"),
-                        Coverage.valueOf(METHOD, "90/103"),
-                        Coverage.valueOf(BRANCH, "322/379"),
-                        Coverage.valueOf(INSTRUCTION, "807/826"),
-                        new Value(CYCLOMATIC_COMPLEXITY, 256),
-                        new Value(LOC, 826));
+                        Coverage.valueOf(METHOD, "156/156"),
+                        Coverage.valueOf(BRANCH, "687/792"),
+                        Coverage.valueOf(INSTRUCTION, "1480/1515"),
+                        new Value(CYCLOMATIC_COMPLEXITY, 499),
+                        new Value(LOC, 1515));
     }
 
     @Test
@@ -244,6 +244,34 @@ class OpenCoverParserTest extends AbstractParserTest {
         assertThat(root.findFile("MemoryManager.cs"))
                 .hasValueSatisfying(file ->
                         assertThat(file.getCoveredLines()).contains(37, 38, 40).doesNotContain(39));
+    }
+
+    @Test
+    void shouldCombineSequencePointsFromMethodsSharingALine() {
+        var file = readReport("opencover-shared-lines.xml").findFile("Foo.cs").orElseThrow();
+
+        assertThat(file).hasCoveredLines(10, 11);
+        assertThat(file.getAll(METHOD)).hasSize(2);
+    }
+
+    @Test
+    void shouldKeepBranchesFromMethodsSharingALine() {
+        var file = readReport("opencover-shared-lines.xml").findFile("Foo.cs").orElseThrow();
+
+        assertThat(file.getCoveredOfLine(12)).isEqualTo(1);
+        assertThat(file.getMissedOfLine(12)).isEqualTo(1);
+    }
+
+    @Test
+    void shouldKeepPartialClassLinesInTheirOwnFiles() {
+        var root = readReport("opencover-shared-lines.xml");
+
+        assertThat(root.findFile("Foo.cs"))
+                .hasValueSatisfying(file -> assertThat(file).hasCoveredLines(20));
+        assertThat(root.findFile("Foo.Designer.cs")).hasValueSatisfying(file -> {
+            assertThat(file).hasOnlyMissedLines(20);
+            assertThat(file.getAll(METHOD)).hasSize(1);
+        });
     }
 
     private void verifyLineCoverage(final FileNode a) {
