@@ -248,23 +248,25 @@ class OpenCoverParserTest extends AbstractParserTest {
     void shouldReportWithSkippedModules() {
         var module = readReport("opencover-withskippedmodules.xml");
         assertThat(getLog().getInfoMessages())
-                .contains("Skipped 206 methods without a resolvable FileRef in module 'OpenCover.Framework'");
+                .contains("Skipped 230 methods without a resolvable FileRef in module 'OpenCover.Framework'");
         assertThat(module.getAll(MODULE)).hasSize(2);
         assertThat(module.getAll(PACKAGE)).hasSize(1);
         assertThat(module.getAll(FILE)).hasSize(25);
-        assertThat(module.getAll(CLASS)).hasSize(45);
-        assertThat(module.getAll(METHOD)).hasSize(207);
+        assertThat(module.getAll(CLASS)).hasSize(48);
+        assertThat(module.getAll(METHOD)).hasSize(220);
 
         assertThat(module.aggregateValues())
                 .contains(
                         Coverage.valueOf(MODULE, "2/2"),
                         Coverage.valueOf(PACKAGE, "1/1"),
-                        Coverage.valueOf(METHOD, "207/207"),
-                        Coverage.valueOf(LINE, "1401/1419"),
-                        Coverage.valueOf(BRANCH, "769/883"),
-                        Coverage.valueOf(INSTRUCTION, "1577/1613"),
-                        new Value(CYCLOMATIC_COMPLEXITY, 570),
-                        new Value(LOC, 1419));
+                        Coverage.valueOf(FILE, "23/25"),
+                        Coverage.valueOf(CLASS, "45/48"),
+                        Coverage.valueOf(METHOD, "207/220"),
+                        Coverage.valueOf(LINE, "1401/1454"),
+                        Coverage.valueOf(BRANCH, "769/910"),
+                        Coverage.valueOf(INSTRUCTION, "1577/1657"),
+                        new Value(CYCLOMATIC_COMPLEXITY, 593),
+                        new Value(LOC, 1454));
     }
 
     @Test
@@ -300,11 +302,13 @@ class OpenCoverParserTest extends AbstractParserTest {
     }
 
     @Test
-    void shouldLogDuplicateModuleIfFirstOneHasNoCoverage() {
+    void shouldKeepMissedLinesWhenIgnoringDuplicateModule() {
         var root = readReport("opencover-duplicate-module.xml");
 
         assertThat(root.getAll(MODULE)).extracting(Node::getName).containsExactlyInAnyOrder("-", "Shop.Core");
-        assertThat(root.getValue(LINE)).isEmpty();
+        assertThat(root.getValue(LINE)).contains(Coverage.valueOf(LINE, "0/2"));
+        assertThat(root.findFile("Cart.cs"))
+                .hasValueSatisfying(file -> assertThat(file).hasOnlyMissedLines(10, 11));
         assertThat(getLog().getErrorMessages())
                 .contains("Found a duplicate module 'Shop.Core', only the coverage of the first one is used");
     }
