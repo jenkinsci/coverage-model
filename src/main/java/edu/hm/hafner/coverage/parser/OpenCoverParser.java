@@ -185,7 +185,6 @@ public class OpenCoverParser extends CoverageParser {
         }
     }
 
-    @SuppressWarnings("PMD.CognitiveComplexity")
     private CoverageClassHolder readClass(final XMLEventReader reader) throws XMLStreamException {
         var className = StringUtils.EMPTY;
         List<CoverageMethod> methods = new ArrayList<>();
