@@ -35,11 +35,13 @@ class GoCovParserTest extends AbstractParserTest {
         String profile = """
                 mode: set
                 github.com/example/project/pkg/file.go:5.1,5.4 1 1
+                github.com/example/project/pkg/file.go:5.4,5.5 1 1
                 github.com/example/project/pkg/file.go:5.5,5.9 1 0
                 github.com/example/project/pkg/file.go:6.1,6.4 1 0
                 github.com/example/project/pkg/file.go:6.5,6.9 1 0
                 """;
         var report = createParser(ProcessingMode.FAIL_FAST).parse(new StringReader(profile), "profile.out", getLog());
+        assertThat(report.findFile("file.go").orElseThrow()).hasCoveredLines(5).hasMissedLines(6);
         assertThat(report.aggregateValues())
                 .contains(
                         new CoverageBuilder()
@@ -49,8 +51,8 @@ class GoCovParserTest extends AbstractParserTest {
                                 .build(),
                         new CoverageBuilder()
                                 .withMetric(INSTRUCTION)
-                                .withCovered(1)
-                                .withTotal(4)
+                                .withCovered(2)
+                                .withTotal(5)
                                 .build());
     }
 
