@@ -6,7 +6,6 @@ import edu.hm.hafner.coverage.CoverageParser;
 import edu.hm.hafner.coverage.FileNode;
 import edu.hm.hafner.coverage.Metric;
 import edu.hm.hafner.coverage.ModuleNode;
-import edu.hm.hafner.coverage.PackageNode;
 import edu.hm.hafner.coverage.Value;
 import edu.hm.hafner.util.FilteredLog;
 import edu.hm.hafner.util.PathUtil;
@@ -89,7 +88,7 @@ public class OpenCoverParser extends CoverageParser {
                     var startElement = event.asStartElement();
                     if (MODULE.equals(startElement.getName())
                             && startElement.getAttributeByName(MODULE_SKIPPED) == null) {
-                        readModule(eventReader).ifPresent(module -> addModule(modules, module, log));
+                        readModule(eventReader, log).ifPresent(module -> addModule(modules, module, log));
                     }
                 }
             }
@@ -111,7 +110,8 @@ public class OpenCoverParser extends CoverageParser {
         }
     }
 
-    private Optional<ModuleNode> readModule(final XMLEventReader reader) throws XMLStreamException {
+    private Optional<ModuleNode> readModule(final XMLEventReader reader, final FilteredLog log)
+            throws XMLStreamException {
         Map<String, String> files = new HashMap<>();
         List<CoverageClassHolder> classes = new ArrayList<>();
         var moduleName = StringUtils.EMPTY;
@@ -142,73 +142,39 @@ public class OpenCoverParser extends CoverageParser {
         }
 
         var moduleNode = new ModuleNode(moduleName);
-        createNodes(files, moduleNode.findOrCreatePackageNode(EMPTY), classes);
-
+        createNodes(files, moduleNode, classes, log);
         return Optional.of(moduleNode);
     }
 
     private void createNodes(
-            final Map<String, String> files, final PackageNode packageNode, final List<CoverageClassHolder> classes) {
-        for (var file : files.entrySet()) {
-            var fileNode = packageNode.findOrCreateFileNode(
-                    getFileName(file.getValue()), getTreeStringBuilder().intern(file.getValue()));
-            for (CoverageClassHolder clazz : classes) {
-                if (clazz.hasMethods()
-                        && clazz.getFileId() != null
-                        && clazz.getFileId().equals(file.getKey())) {
-                    createClassWithMethods(clazz, fileNode);
+            final Map<String, String> files,
+            final ModuleNode module,
+            final List<CoverageClassHolder> classes,
+            final FilteredLog log) {
+        var packageNode = module.findOrCreatePackageNode(EMPTY);
+        Map<String, FileCoverage> coverageByPath = new HashMap<>();
+        for (var path : files.values()) {
+            coverageByPath.computeIfAbsent(
+                    path,
+                    relativePath -> new FileCoverage(packageNode.findOrCreateFileNode(
+                            getFileName(relativePath), getTreeStringBuilder().intern(relativePath))));
+        }
+        int skipped = 0;
+        for (var clazz : classes) {
+            for (var method : clazz.getMethods()) {
+                var coverage =
+                        Optional.ofNullable(files.get(method.getFileId())).map(coverageByPath::get);
+                if (coverage.isPresent()) {
+                    coverage.get().addMethod(clazz.getClassName(), method);
+                } else {
+                    skipped++;
                 }
             }
         }
-    }
-
-    private void createClassWithMethods(final CoverageClassHolder clazz, final FileNode fileNode) {
-        var classNode = fileNode.createClassNode(clazz.getClassName());
-        for (var method : clazz.getMethods()) {
-            if (classNode
-                    .findMethod(method.getMethodName(), method.getMethodName())
-                    .isEmpty()) {
-                createPoints(fileNode, classNode, method);
-            }
+        coverageByPath.values().forEach(FileCoverage::createLineCounters);
+        if (skipped > 0) {
+            log.logInfo("Skipped %d methods without a resolvable FileRef in module '%s'", skipped, module.getName());
         }
-    }
-
-    private void createPoints(final FileNode fileNode, final ClassNode classNode, final CoverageMethod method) {
-        Map<Integer, LineCoverage> lines = new LinkedHashMap<>();
-        for (var sequencePoint : method.getSequencePoints()) {
-            lines.computeIfAbsent(sequencePoint.getLineNumber(), line -> new LineCoverage())
-                    .addSequencePoint(sequencePoint.isVisited());
-        }
-        for (var branchPoint : method.getBranchPoints()) {
-            var line = lines.get(branchPoint.getLineNumber());
-            if (line != null) {
-                line.addBranchPoint(branchPoint.isVisited());
-            }
-        }
-        lines.forEach((lineNumber, line) -> addLineAndBranchCounters(fileNode, lineNumber, line));
-
-        var coveredLines =
-                (int) lines.values().stream().filter(LineCoverage::isExecuted).count();
-        var missedLines = lines.size() - coveredLines;
-
-        var methodNode = classNode.createMethodNode(method.getMethodName(), method.getMethodName());
-        var builder = new CoverageBuilder();
-        var branchCoverage = builder.withMetric(Metric.BRANCH)
-                .withCovered(method.getBranchCovered())
-                .withMissed(method.getBranchMissed())
-                .build();
-        var instructionCoverage = builder.withMetric(Metric.INSTRUCTION)
-                .withCovered(method.getInstructionCovered())
-                .withMissed(method.getInstructionMissed())
-                .build();
-        var lineCoverage = builder.withMetric(Metric.LINE)
-                .withCovered(coveredLines)
-                .withMissed(missedLines)
-                .build();
-        methodNode.addValue(lineCoverage);
-        methodNode.addValue(branchCoverage);
-        methodNode.addValue(instructionCoverage);
-        methodNode.addValue(new Value(Metric.CYCLOMATIC_COMPLEXITY, method.getComplexity()));
     }
 
     @SuppressWarnings("PMD.CognitiveComplexity")
@@ -328,20 +294,82 @@ public class OpenCoverParser extends CoverageParser {
         }
     }
 
-    private void addLineAndBranchCounters(final FileNode fileNode, final int lineNumber, final LineCoverage line) {
-        if (line.isExecuted() && line.getCoveredBranches() == 0) {
-            // the line itself is covered, even if none of its branches has been taken
-            addCounters(fileNode, lineNumber, 1, line.getMissedBranches());
-        } else if (line.hasBranches()) {
-            addCounters(fileNode, lineNumber, line.getCoveredBranches(), line.getMissedBranches());
-        } else {
-            addCounters(fileNode, lineNumber, 0, 1);
-        }
-    }
-
     @SuppressFBWarnings("NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE")
     private String getFileName(final String relativePath) {
         return Path.of(PATH_UTIL.getAbsolutePath(relativePath)).getFileName().toString();
+    }
+
+    private static class FileCoverage {
+        private final FileNode file;
+        private final Map<Integer, LineCoverage> lines = new LinkedHashMap<>();
+        private final List<CoverageHint> branchPoints = new ArrayList<>();
+
+        FileCoverage(final FileNode file) {
+            this.file = file;
+        }
+
+        void addMethod(final String className, final CoverageMethod method) {
+            var classNode = file.findOrCreateClassNode(className);
+            if (classNode
+                    .findMethod(method.getMethodName(), method.getMethodName())
+                    .isEmpty()) {
+                createMethodNode(classNode, method);
+                branchPoints.addAll(method.getBranchPoints());
+            }
+        }
+
+        private void createMethodNode(final ClassNode classNode, final CoverageMethod method) {
+            var methodNode = classNode.createMethodNode(method.getMethodName(), method.getMethodName());
+            var builder = new CoverageBuilder();
+            var branchCoverage = builder.withMetric(Metric.BRANCH)
+                    .withCovered(method.getBranchCovered())
+                    .withMissed(method.getBranchMissed())
+                    .build();
+            var instructionCoverage = builder.withMetric(Metric.INSTRUCTION)
+                    .withCovered(method.getInstructionCovered())
+                    .withMissed(method.getInstructionMissed())
+                    .build();
+            Map<Integer, LineCoverage> methodLines = new HashMap<>();
+            for (var point : method.getSequencePoints()) {
+                methodLines
+                        .computeIfAbsent(point.getLineNumber(), line -> new LineCoverage())
+                        .addSequencePoint(point.isVisited());
+            }
+            methodLines.forEach((number, coverage) ->
+                    lines.computeIfAbsent(number, line -> new LineCoverage()).addSequencePoint(coverage.isExecuted()));
+            int coveredLines = (int) methodLines.values().stream()
+                    .filter(LineCoverage::isExecuted)
+                    .count();
+            var lineCoverage = builder.withMetric(Metric.LINE)
+                    .withCovered(coveredLines)
+                    .withMissed(methodLines.size() - coveredLines)
+                    .build();
+            methodNode.addValue(lineCoverage);
+            methodNode.addValue(branchCoverage);
+            methodNode.addValue(instructionCoverage);
+            methodNode.addValue(new Value(Metric.CYCLOMATIC_COMPLEXITY, method.getComplexity()));
+        }
+
+        void createLineCounters() {
+            for (var point : branchPoints) {
+                var line = lines.get(point.getLineNumber());
+                if (line != null) {
+                    line.addBranchPoint(point.isVisited());
+                }
+            }
+            lines.forEach(this::addLineAndBranchCounters);
+        }
+
+        private void addLineAndBranchCounters(final int lineNumber, final LineCoverage line) {
+            if (line.isExecuted() && line.getCoveredBranches() == 0) {
+                // the line itself is covered, even if none of its branches has been taken
+                addCounters(file, lineNumber, 1, line.getMissedBranches());
+            } else if (line.hasBranches()) {
+                addCounters(file, lineNumber, line.getCoveredBranches(), line.getMissedBranches());
+            } else {
+                addCounters(file, lineNumber, 0, 1);
+            }
+        }
     }
 
     private static class CoverageClassHolder extends MutablePair<String, List<CoverageMethod>> {
@@ -352,20 +380,12 @@ public class OpenCoverParser extends CoverageParser {
             super(className, methods);
         }
 
-        boolean hasMethods() {
-            return !getMethods().isEmpty();
-        }
-
         List<CoverageMethod> getMethods() {
             return getRight();
         }
 
         String getClassName() {
             return getLeft();
-        }
-
-        String getFileId() {
-            return getMethods().getFirst().getFileId();
         }
     }
 

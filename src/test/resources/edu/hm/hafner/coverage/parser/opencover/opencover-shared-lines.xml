@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<CoverageSession>
+  <Modules>
+    <Module>
+      <ModuleName>Example</ModuleName>
+      <Files>
+        <File uid="1" fullPath="src/Foo.cs"/>
+        <File uid="2" fullPath="src/Foo.Designer.cs"/>
+      </Files>
+      <Classes>
+        <Class>
+          <FullName>Foo</FullName>
+          <Methods>
+            <Method cyclomaticComplexity="2">
+              <Name>Foo::Run()</Name>
+              <FileRef uid="1"/>
+              <SequencePoints>
+                <SequencePoint sl="10" vc="1"/>
+                <SequencePoint sl="11" vc="0"/>
+                <SequencePoint sl="12" vc="1"/>
+                <SequencePoint sl="20" vc="1"/>
+              </SequencePoints>
+              <BranchPoints>
+                <BranchPoint sl="12" vc="3" path="0"/>
+                <BranchPoint sl="12" vc="0" path="1"/>
+              </BranchPoints>
+            </Method>
+            <Method cyclomaticComplexity="1">
+              <Name>Foo::&lt;Run&gt;b__0()</Name>
+              <FileRef uid="1"/>
+              <SequencePoints>
+                <SequencePoint sl="10" vc="0"/>
+                <SequencePoint sl="11" vc="1"/>
+                <SequencePoint sl="12" vc="1"/>
+              </SequencePoints>
+            </Method>
+            <Method cyclomaticComplexity="1">
+              <Name>Foo::InitializeComponent()</Name>
+              <FileRef uid="2"/>
+              <SequencePoints>
+                <SequencePoint sl="20" vc="0"/>
+              </SequencePoints>
+            </Method>
+          </Methods>
+        </Class>
+      </Classes>
+    </Module>
+  </Modules>
+</CoverageSession>
