@@ -29,7 +29,14 @@ import javax.xml.stream.events.StartElement;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.tuple.MutablePair;
 
-/** A parser which parses reports made by OpenCover into a Java Object Model. */
+/**
+ * A parser which parses reports made by OpenCover into a Java Object Model.
+ *
+ * <p>The branch counters of a line contain the branch points of all methods that are reported for this line. If the C#
+ * compiler copies a conditional field initializer into several constructors, then each copy contributes to the total.
+ * For example, two constructors can report three of four covered branches, even if the tests took both paths of the
+ * initializer. OpenCover does not identify which branch points of different methods are copies of the same source code.
+ */
 @SuppressWarnings({"checkstyle:ClassDataAbstractionCoupling", "PMD.GodClass"})
 public class OpenCoverParser extends CoverageParser {
     @Serial
