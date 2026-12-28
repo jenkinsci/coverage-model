@@ -16,10 +16,12 @@ import java.io.Serial;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import javax.xml.namespace.QName;
 import javax.xml.stream.XMLEventReader;
 import javax.xml.stream.XMLStreamException;
@@ -27,7 +29,14 @@ import javax.xml.stream.events.StartElement;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.tuple.MutablePair;
 
-/** A parser which parses reports made by OpenCover into a Java Object Model. */
+/**
+ * A parser which parses reports made by OpenCover into a Java Object Model.
+ *
+ * <p>The branch counters of a line contain the branch points of all methods that are reported for this line. If the C#
+ * compiler copies a conditional field initializer into several constructors, then each copy contributes to the total.
+ * For example, two constructors can report three of four covered branches, even if the tests took both paths of the
+ * initializer. OpenCover does not identify which branch points of different methods are copies of the same source code.
+ */
 @SuppressWarnings({"checkstyle:ClassDataAbstractionCoupling", "PMD.GodClass"})
 public class OpenCoverParser extends CoverageParser {
     @Serial
@@ -214,7 +223,7 @@ public class OpenCoverParser extends CoverageParser {
             if (event.isStartElement()) {
                 var nextElement = event.asStartElement();
                 if (METHOD_NAME.equals(nextElement.getName())) {
-                    coverageMethod.setMethodName(reader.getElementText());
+                    coverageMethod.setFullName(reader.getElementText());
                 }
                 if (SUMMARY.equals(nextElement.getName())) {
                     readMethodSummary(coverageMethod, nextElement);
@@ -303,6 +312,7 @@ public class OpenCoverParser extends CoverageParser {
         private final FileNode file;
         private final Map<Integer, LineCoverage> lines = new LinkedHashMap<>();
         private final List<CoverageHint> branchPoints = new ArrayList<>();
+        private final Map<String, Set<String>> fullNames = new HashMap<>();
 
         FileCoverage(final FileNode file) {
             this.file = file;
@@ -310,16 +320,14 @@ public class OpenCoverParser extends CoverageParser {
 
         void addMethod(final String className, final CoverageMethod method) {
             var classNode = file.findOrCreateClassNode(className);
-            if (classNode
-                    .findMethod(method.getMethodName(), method.getMethodName())
-                    .isEmpty()) {
+            if (fullNames.computeIfAbsent(className, name -> new HashSet<>()).add(method.getFullName())) {
                 createMethodNode(classNode, method);
                 branchPoints.addAll(method.getBranchPoints());
             }
         }
 
         private void createMethodNode(final ClassNode classNode, final CoverageMethod method) {
-            var methodNode = classNode.createMethodNode(method.getMethodName(), method.getMethodName());
+            var methodNode = classNode.createUniqueMethodNode(method.getMethodName(), method.getSignature());
             var builder = new CoverageBuilder();
             var branchCoverage = builder.withMetric(Metric.BRANCH)
                     .withCovered(method.getBranchCovered())
@@ -443,7 +451,10 @@ public class OpenCoverParser extends CoverageParser {
 
     @SuppressWarnings("PMD.DataClass")
     private static class CoverageMethod {
-        private String methodName = StringUtils.EMPTY;
+        private static final String CLASS_SEPARATOR = "::";
+        private static final String PARAMETERS_START = "(";
+
+        private String fullName = StringUtils.EMPTY;
         private String fileId = StringUtils.EMPTY;
         private int instructionCovered;
         private int instructionMissed;
@@ -453,12 +464,32 @@ public class OpenCoverParser extends CoverageParser {
         private final List<CoverageHint> sequencePoints = new ArrayList<>();
         private final List<CoverageHint> branchPoints = new ArrayList<>();
 
-        String getMethodName() {
-            return methodName;
+        /**
+         * Returns the full name of the method as reported by OpenCover: {@code ReturnType
+         * Namespace.Class::Name(Types)}.
+         *
+         * @return the full name
+         */
+        String getFullName() {
+            return fullName;
         }
 
-        void setMethodName(final String methodName) {
-            this.methodName = methodName;
+        void setFullName(final String fullName) {
+            this.fullName = fullName;
+        }
+
+        String getMethodName() {
+            return StringUtils.substringBefore(getNameWithParameters(), PARAMETERS_START);
+        }
+
+        String getSignature() {
+            return getNameWithParameters().substring(getMethodName().length());
+        }
+
+        private String getNameWithParameters() {
+            return fullName.contains(CLASS_SEPARATOR)
+                    ? StringUtils.substringAfter(fullName, CLASS_SEPARATOR)
+                    : fullName;
         }
 
         String getFileId() {

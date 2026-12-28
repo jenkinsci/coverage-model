@@ -15,11 +15,14 @@ public final class MethodNode extends Node {
     private static final long serialVersionUID = -5765205034179396434L;
 
     private static final String LINE_SEPARATOR = "#";
+    private static final String INDEX_SEPARATOR = "-";
 
     private final String signature;
     private /* almost final */ String methodName; // @since 0.25.0
     /** The line number where the code of method begins (not including the method head). */
     private final int lineNumber;
+    /** Distinguishes methods with the same name and signature, 0 for the first one (and in old serializations). */
+    private final int index;
 
     /**
      * Creates a new method node with the given name. The line number will be set to 0.
@@ -39,11 +42,24 @@ public final class MethodNode extends Node {
      * @param lineNumber The line number where the method begins (not including the method head)
      */
     public MethodNode(final String name, final String signature, final int lineNumber) {
+        this(name, signature, lineNumber, 0);
+    }
+
+    /**
+     * Creates a new item node with the given name.
+     *
+     * @param name The human-readable name of the node
+     * @param signature The signature of the method
+     * @param lineNumber The line number where the method begins (not including the method head)
+     * @param index The index of the method within all methods that have the same name and signature
+     */
+    MethodNode(final String name, final String signature, final int lineNumber, final int index) {
         super(name + signature);
 
         this.signature = signature;
         this.methodName = name;
         this.lineNumber = lineNumber;
+        this.index = index;
     }
 
     @Override
@@ -68,13 +84,16 @@ public final class MethodNode extends Node {
 
     /**
      * Returns the unique ID of this node. Some tools do not report the signature of a method. Then the line number is
-     * part of the ID so that overloaded methods can be distinguished.
+     * part of the ID so that overloaded methods can be distinguished. Some tools report several methods with the same
+     * name and signature. Then the index of the method is part of the ID.
      *
      * @return the unique ID of this node
      */
     @Override
     public String getId() {
-        return hasLineInId() ? getName() + getLineSuffix() : getName();
+        var id = index > 0 ? methodName + INDEX_SEPARATOR + index + signature : getName();
+
+        return hasLineInId() ? id + getLineSuffix() : id;
     }
 
     private boolean hasLineInId() {
@@ -99,7 +118,7 @@ public final class MethodNode extends Node {
 
     @Override
     public Node copy() {
-        return new MethodNode(getMethodName(), getSignature(), getLineNumber());
+        return new MethodNode(getMethodName(), getSignature(), getLineNumber(), index);
     }
 
     /**
@@ -141,13 +160,14 @@ public final class MethodNode extends Node {
         }
         var that = (MethodNode) o;
         return lineNumber == that.lineNumber
+                && index == that.index
                 && Objects.equals(signature, that.signature)
                 && Objects.equals(methodName, that.methodName);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(super.hashCode(), signature, methodName, lineNumber);
+        return Objects.hash(super.hashCode(), signature, methodName, lineNumber, index);
     }
 
     @Override

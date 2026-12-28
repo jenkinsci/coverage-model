@@ -1019,6 +1019,26 @@ public abstract class Node implements Serializable {
     }
 
     /**
+     * Creates a new method node with the given name and signature and adds it to the list of children. If there is
+     * already a method with the same name and signature, then the new method gets a different {@link #getId() ID}. The
+     * name and signature are not changed.
+     *
+     * @param methodName the method name
+     * @param signature the signature of the method
+     * @return the created method node
+     */
+    public MethodNode createUniqueMethodNode(final String methodName, final String signature) {
+        var index = 0;
+        var methodNode = new MethodNode(methodName, signature);
+        while (hasChild(Metric.METHOD, methodNode.getId())) {
+            index++;
+            methodNode = new MethodNode(methodName, signature, 0, index);
+        }
+        addChild(methodNode);
+        return methodNode;
+    }
+
+    /**
      * Creates a new class node with the given name. Then the newly created node is added to this list of children.
      *
      * @param className the class name

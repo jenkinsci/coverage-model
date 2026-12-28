@@ -95,6 +95,32 @@ class MethodNodeTest extends AbstractNodeTest {
     }
 
     @Test
+    void shouldUseIndexInIdOfMethodsWithSameNameAndSignature() {
+        var classNode = new ClassNode("Class");
+        var first = classNode.createUniqueMethodNode("run", "()V");
+        var second = classNode.createUniqueMethodNode("run", "()V");
+        var third = classNode.createUniqueMethodNode("run", "()V");
+
+        assertThat(classNode.getAllMethodNodes())
+                .containsExactly(first, second, third)
+                .allSatisfy(method -> assertThat(method)
+                        .hasName("run()V")
+                        .hasMethodName("run")
+                        .hasSignature("()V"))
+                .extracting(Node::getId)
+                .containsExactly("run()V", "run-1()V", "run-2()V");
+        assertThat(classNode.find(Metric.METHOD, "run-1()V")).contains(second);
+        assertThat(classNode.copyTree()).isEqualTo(classNode);
+        assertThat(classNode.merge(classNode.copyTree())).isEqualTo(classNode);
+        assertThat(restore(second)).isEqualTo(second).hasId("run-1()V");
+        assertThat(new MethodNode("run", "", 12, 1)).hasId("run-1#12");
+
+        assertThat(classNode.createUniqueMethodNode("run-1", "()V"))
+                .hasMethodName("run-1")
+                .hasId("run-1-1()V");
+    }
+
+    @Test
     void shouldDistinguishOverloadedMethodsWithoutSignature() {
         var first = createMethodWithComplexity(10, 1);
         var second = createMethodWithComplexity(20, 2);
