@@ -6,7 +6,6 @@ import edu.hm.hafner.coverage.CoverageParser;
 import edu.hm.hafner.coverage.FileNode;
 import edu.hm.hafner.coverage.Metric;
 import edu.hm.hafner.coverage.ModuleNode;
-import edu.hm.hafner.coverage.PackageNode;
 import edu.hm.hafner.coverage.Value;
 import edu.hm.hafner.util.FilteredLog;
 import edu.hm.hafner.util.PathUtil;
@@ -89,7 +88,7 @@ public class OpenCoverParser extends CoverageParser {
                     var startElement = event.asStartElement();
                     if (MODULE.equals(startElement.getName())
                             && startElement.getAttributeByName(MODULE_SKIPPED) == null) {
-                        readModule(eventReader).ifPresent(module -> addModule(modules, module, log));
+                        readModule(eventReader, log).ifPresent(module -> addModule(modules, module, log));
                     }
                 }
             }
@@ -111,7 +110,8 @@ public class OpenCoverParser extends CoverageParser {
         }
     }
 
-    private Optional<ModuleNode> readModule(final XMLEventReader reader) throws XMLStreamException {
+    private Optional<ModuleNode> readModule(final XMLEventReader reader, final FilteredLog log)
+            throws XMLStreamException {
         Map<String, String> files = new HashMap<>();
         List<CoverageClassHolder> classes = new ArrayList<>();
         var moduleName = StringUtils.EMPTY;
@@ -142,13 +142,16 @@ public class OpenCoverParser extends CoverageParser {
         }
 
         var moduleNode = new ModuleNode(moduleName);
-        createNodes(files, moduleNode.findOrCreatePackageNode(EMPTY), classes);
-
+        createNodes(files, moduleNode, classes, log);
         return Optional.of(moduleNode);
     }
 
     private void createNodes(
-            final Map<String, String> files, final PackageNode packageNode, final List<CoverageClassHolder> classes) {
+            final Map<String, String> files,
+            final ModuleNode module,
+            final List<CoverageClassHolder> classes,
+            final FilteredLog log) {
+        var packageNode = module.findOrCreatePackageNode(EMPTY);
         Map<String, FileCoverage> coverageByPath = new HashMap<>();
         for (var path : files.values()) {
             coverageByPath.computeIfAbsent(
@@ -156,15 +159,22 @@ public class OpenCoverParser extends CoverageParser {
                     relativePath -> new FileCoverage(packageNode.findOrCreateFileNode(
                             getFileName(relativePath), getTreeStringBuilder().intern(relativePath))));
         }
+        int skipped = 0;
         for (var clazz : classes) {
             for (var method : clazz.getMethods()) {
-                var coverage = coverageByPath.get(files.get(method.getFileId()));
-                if (coverage != null) {
-                    coverage.addMethod(clazz.getClassName(), method);
+                var coverage =
+                        Optional.ofNullable(files.get(method.getFileId())).map(coverageByPath::get);
+                if (coverage.isPresent()) {
+                    coverage.get().addMethod(clazz.getClassName(), method);
+                } else {
+                    skipped++;
                 }
             }
         }
         coverageByPath.values().forEach(FileCoverage::createLineCounters);
+        if (skipped > 0) {
+            log.logInfo("Skipped %d methods without a resolvable FileRef in module '%s'", skipped, module.getName());
+        }
     }
 
     @SuppressWarnings("PMD.CognitiveComplexity")
@@ -176,7 +186,7 @@ public class OpenCoverParser extends CoverageParser {
             if (event.isStartElement()) {
                 var nextElement = event.asStartElement();
                 if (CLASS_NAME.equals(nextElement.getName())) {
-                    className = reader.nextEvent().asCharacters().getData();
+                    className = reader.getElementText();
                 }
                 // Only add visited methods
                 var visited = nextElement.getAttributeByName(METHOD_VISITED);
@@ -204,8 +214,7 @@ public class OpenCoverParser extends CoverageParser {
             if (event.isStartElement()) {
                 var nextElement = event.asStartElement();
                 if (METHOD_NAME.equals(nextElement.getName())) {
-                    coverageMethod.setMethodName(
-                            reader.nextEvent().asCharacters().getData());
+                    coverageMethod.setMethodName(reader.getElementText());
                 }
                 if (SUMMARY.equals(nextElement.getName())) {
                     readMethodSummary(coverageMethod, nextElement);
@@ -292,7 +301,8 @@ public class OpenCoverParser extends CoverageParser {
 
     private static class FileCoverage {
         private final FileNode file;
-        private final List<CoverageMethod> methods = new ArrayList<>();
+        private final Map<Integer, LineCoverage> lines = new LinkedHashMap<>();
+        private final List<CoverageHint> branchPoints = new ArrayList<>();
 
         FileCoverage(final FileNode file) {
             this.file = file;
@@ -304,7 +314,7 @@ public class OpenCoverParser extends CoverageParser {
                     .findMethod(method.getMethodName(), method.getMethodName())
                     .isEmpty()) {
                 createMethodNode(classNode, method);
-                methods.add(method);
+                branchPoints.addAll(method.getBranchPoints());
             }
         }
 
@@ -319,9 +329,20 @@ public class OpenCoverParser extends CoverageParser {
                     .withCovered(method.getInstructionCovered())
                     .withMissed(method.getInstructionMissed())
                     .build();
+            Map<Integer, LineCoverage> methodLines = new HashMap<>();
+            for (var point : method.getSequencePoints()) {
+                methodLines
+                        .computeIfAbsent(point.getLineNumber(), line -> new LineCoverage())
+                        .addSequencePoint(point.isVisited());
+            }
+            methodLines.forEach((number, coverage) ->
+                    lines.computeIfAbsent(number, line -> new LineCoverage()).addSequencePoint(coverage.isExecuted()));
+            int coveredLines = (int) methodLines.values().stream()
+                    .filter(LineCoverage::isExecuted)
+                    .count();
             var lineCoverage = builder.withMetric(Metric.LINE)
-                    .withCovered(method.getInstructionCovered())
-                    .withMissed(method.getInstructionMissed())
+                    .withCovered(coveredLines)
+                    .withMissed(methodLines.size() - coveredLines)
                     .build();
             methodNode.addValue(lineCoverage);
             methodNode.addValue(branchCoverage);
@@ -330,19 +351,10 @@ public class OpenCoverParser extends CoverageParser {
         }
 
         void createLineCounters() {
-            Map<Integer, LineCoverage> lines = new LinkedHashMap<>();
-            for (var method : methods) {
-                for (var sequencePoint : method.getSequencePoints()) {
-                    lines.computeIfAbsent(sequencePoint.getLineNumber(), line -> new LineCoverage())
-                            .addSequencePoint(sequencePoint.isVisited());
-                }
-            }
-            for (var method : methods) {
-                for (var branchPoint : method.getBranchPoints()) {
-                    var line = lines.get(branchPoint.getLineNumber());
-                    if (line != null) {
-                        line.addBranchPoint(branchPoint.isVisited());
-                    }
+            for (var point : branchPoints) {
+                var line = lines.get(point.getLineNumber());
+                if (line != null) {
+                    line.addBranchPoint(point.isVisited());
                 }
             }
             lines.forEach(this::addLineAndBranchCounters);

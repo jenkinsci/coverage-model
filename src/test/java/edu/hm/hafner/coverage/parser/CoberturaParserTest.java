@@ -260,7 +260,7 @@ class CoberturaParserTest extends AbstractParserTest {
     }
 
     @Test
-    @Issue("jenkinsci/code-coverage-api-plugin#729")
+    @Issue("https://github.com/jenkinsci/code-coverage-api-plugin/issues/729")
     void shouldMergeCorrectly() {
         var builder = new CoverageBuilder();
 
@@ -327,7 +327,7 @@ class CoberturaParserTest extends AbstractParserTest {
     }
 
     @Test
-    @Issue("jenkinsci/code-coverage-api-plugin#625")
+    @Issue("https://github.com/jenkinsci/code-coverage-api-plugin/issues/625")
     void shouldCountCorrectly() {
         var tree = readReport("cobertura-counter-aggregation.xml");
 
@@ -340,7 +340,7 @@ class CoberturaParserTest extends AbstractParserTest {
     }
 
     @Test
-    @Issue("jenkinsci/code-coverage-api-plugin#610")
+    @Issue("https://github.com/jenkinsci/code-coverage-api-plugin/issues/610")
     void shouldReadCoberturaWithMissingSources() {
         var tree = readCoberturaReport("coverage-missing-sources.xml");
         assertThat(tree.getAll(FILE))
@@ -352,7 +352,7 @@ class CoberturaParserTest extends AbstractParserTest {
     }
 
     @Test
-    @Issue("jenkinsci/code-coverage-api-plugin#599")
+    @Issue("https://github.com/jenkinsci/code-coverage-api-plugin/issues/599")
     void shouldReadCoberturaAggregation() {
         var tree = readCoberturaReport("cobertura-ts.xml");
         assertThat(tree.getSourceFolders())
@@ -435,7 +435,7 @@ class CoberturaParserTest extends AbstractParserTest {
     }
 
     @Test
-    @Issue("jenkinsci/code-coverage-api-plugin#473")
+    @Issue("https://github.com/jenkinsci/code-coverage-api-plugin/issues/473")
     void shouldReadCoberturaNpe() {
         var tree = readReport("cobertura-npe.xml");
 
@@ -464,7 +464,7 @@ class CoberturaParserTest extends AbstractParserTest {
     }
 
     @Test
-    @Issue("jenkinsci/code-coverage-api-plugin#551")
+    @Issue("https://github.com/jenkinsci/code-coverage-api-plugin/issues/551")
     void shouldReadCoberturaAbsolutePath() {
         var tree = readReport("cobertura-absolute-path.xml");
 

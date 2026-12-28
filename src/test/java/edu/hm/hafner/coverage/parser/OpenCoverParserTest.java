@@ -15,6 +15,7 @@ import edu.hm.hafner.coverage.MethodNode;
 import edu.hm.hafner.coverage.ModuleNode;
 import edu.hm.hafner.coverage.Node;
 import edu.hm.hafner.coverage.Value;
+import java.io.StringReader;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
@@ -34,6 +35,47 @@ class OpenCoverParserTest extends AbstractParserTest {
     }
 
     @Test
+    @Issue("https://github.com/jenkinsci/coverage-model/issues/404")
+    void shouldReadCompleteMethodNamesContainingXmlEntities() {
+        var report = """
+                <CoverageSession><Modules><Module><ModuleName>Example</ModuleName>
+                <Files><File uid="1" fullPath="Example.cs"/></Files><Classes><Class>
+                <FullName>Example&lt;String&gt;</FullName><Methods>
+                <Method cyclomaticComplexity="1"><Name>System.Boolean Example::&lt;First&gt;b__1()</Name><FileRef uid="1"/></Method>
+                <Method cyclomaticComplexity="1"><Name>System.Boolean Example::&lt;Second&gt;b__2()</Name><FileRef uid="1"/></Method>
+                <Method cyclomaticComplexity="1"><Name>List`1&lt;String&gt; Example::Get()</Name><FileRef uid="1"/></Method>
+                </Methods></Class></Classes></Module></Modules></CoverageSession>
+                """;
+        var tree = new OpenCoverParser().parse(new StringReader(report), "example.xml", getLog());
+        assertThat(tree.getAll(CLASS)).extracting(Node::getName).containsExactly("Example<String>");
+        assertThat(tree.getAll(METHOD))
+                .extracting(node -> ((MethodNode) node).getMethodName())
+                .containsExactlyInAnyOrder(
+                        "System.Boolean Example::<First>b__1()",
+                        "System.Boolean Example::<Second>b__2()",
+                        "List`1<String> Example::Get()");
+    }
+
+    @Test
+    @Issue("https://github.com/jenkinsci/coverage-model/issues/404")
+    void shouldReadDistinctNestedClassesInTheSameFile() {
+        var report = """
+                <CoverageSession><Modules><Module><ModuleName>Example</ModuleName>
+                <Files><File uid="1" fullPath="Example.cs"/></Files><Classes>
+                <Class><FullName>E/&lt;&gt;c__A</FullName><Methods>
+                <Method cyclomaticComplexity="1"><Name>First</Name><FileRef uid="1"/></Method>
+                </Methods></Class>
+                <Class><FullName>E/&lt;&gt;c__B</FullName><Methods>
+                <Method cyclomaticComplexity="1"><Name>Second</Name><FileRef uid="1"/></Method>
+                </Methods></Class>
+                </Classes></Module></Modules></CoverageSession>
+                """;
+        var tree = new OpenCoverParser().parse(new StringReader(report), "example.xml", getLog());
+        assertThat(tree.getAll(CLASS)).extracting(Node::getName).containsExactlyInAnyOrder("E.<>c__A", "E.<>c__B");
+        assertThat(tree.getAll(METHOD)).hasSize(2);
+    }
+
+    @Test
     void shouldReadReport() {
         readExampleReport();
     }
@@ -50,7 +92,18 @@ class OpenCoverParserTest extends AbstractParserTest {
 
     @Test
     void shouldReadWithMissingSourceLine() {
-        readReport("opencover-missing-source-line.xml", new OpenCoverParser(ProcessingMode.IGNORE_ERRORS));
+        var root = readReport("opencover-missing-source-line.xml", new OpenCoverParser(ProcessingMode.IGNORE_ERRORS));
+
+        // without line numbers, there are no lines that could be counted
+        assertThat(root.aggregateValues())
+                .contains(
+                        Coverage.nullObject(LINE),
+                        Coverage.valueOf(INSTRUCTION, "1/1"),
+                        Coverage.valueOf(METHOD, "1/1"),
+                        new Value(LOC, 0));
+        assertThat(root.getAllFileNodes())
+                .singleElement()
+                .satisfies(file -> assertThat(file).hasNoCoveredLines().hasNoMissedLines());
     }
 
     @Test
@@ -146,21 +199,24 @@ class OpenCoverParserTest extends AbstractParserTest {
     @Test
     void shouldReportWithSkippedModules() {
         var module = readReport("opencover-withskippedmodules.xml");
+        assertThat(getLog().getInfoMessages())
+                .contains("Skipped 206 methods without a resolvable FileRef in module 'OpenCover.Framework'");
         assertThat(module.getAll(MODULE)).hasSize(2);
         assertThat(module.getAll(PACKAGE)).hasSize(1);
         assertThat(module.getAll(FILE)).hasSize(25);
-        assertThat(module.getAll(CLASS)).hasSize(31);
-        assertThat(module.getAll(METHOD)).hasSize(156);
+        assertThat(module.getAll(CLASS)).hasSize(45);
+        assertThat(module.getAll(METHOD)).hasSize(207);
 
         assertThat(module.aggregateValues())
                 .contains(
                         Coverage.valueOf(MODULE, "2/2"),
                         Coverage.valueOf(PACKAGE, "1/1"),
-                        Coverage.valueOf(METHOD, "156/156"),
-                        Coverage.valueOf(BRANCH, "687/792"),
-                        Coverage.valueOf(INSTRUCTION, "1480/1515"),
-                        new Value(CYCLOMATIC_COMPLEXITY, 499),
-                        new Value(LOC, 1515));
+                        Coverage.valueOf(METHOD, "207/207"),
+                        Coverage.valueOf(LINE, "1401/1419"),
+                        Coverage.valueOf(BRANCH, "769/883"),
+                        Coverage.valueOf(INSTRUCTION, "1577/1613"),
+                        new Value(CYCLOMATIC_COMPLEXITY, 570),
+                        new Value(LOC, 1419));
     }
 
     @Test
@@ -241,12 +297,18 @@ class OpenCoverParserTest extends AbstractParserTest {
         var root = readReport("opencover-withskippedmodules.xml");
 
         // line 38 has one visited sequence point and one that is not visited
-        assertThat(root.findFile("MemoryManager.cs"))
-                .hasValueSatisfying(file ->
-                        assertThat(file.getCoveredLines()).contains(37, 38, 40).doesNotContain(39));
+        var methodName =
+                "System.Void OpenCover.Framework.Manager.MemoryManager::AllocateMemoryBuffer(System.Int32,System.UInt32)";
+        assertThat(root.findFile("MemoryManager.cs")).hasValueSatisfying(file -> {
+            assertThat(file.getCoveredLines()).contains(37, 38, 40).doesNotContain(39);
+            assertThat(file.findMethod(methodName, methodName))
+                    .hasValueSatisfying(method -> assertThat(method)
+                            .hasValues(createLineCoverage(14, 0), Coverage.valueOf(INSTRUCTION, "14/15")));
+        });
     }
 
     @Test
+    @Issue("https://github.com/jenkinsci/coverage-model/issues/400")
     void shouldCombineSequencePointsFromMethodsSharingALine() {
         var file = readReport("opencover-shared-lines.xml").findFile("Foo.cs").orElseThrow();
 
@@ -255,6 +317,7 @@ class OpenCoverParserTest extends AbstractParserTest {
     }
 
     @Test
+    @Issue("https://github.com/jenkinsci/coverage-model/issues/400")
     void shouldKeepBranchesFromMethodsSharingALine() {
         var file = readReport("opencover-shared-lines.xml").findFile("Foo.cs").orElseThrow();
 
@@ -263,6 +326,7 @@ class OpenCoverParserTest extends AbstractParserTest {
     }
 
     @Test
+    @Issue("https://github.com/jenkinsci/coverage-model/issues/400")
     void shouldKeepPartialClassLinesInTheirOwnFiles() {
         var root = readReport("opencover-shared-lines.xml");
 
