@@ -16,6 +16,7 @@ import edu.hm.hafner.coverage.FileNode;
 import edu.hm.hafner.coverage.ModuleNode;
 import edu.hm.hafner.coverage.Node;
 import edu.hm.hafner.coverage.Value;
+import java.io.StringReader;
 import org.junit.jupiter.api.Test;
 
 class GoCovParserTest extends AbstractParserTest {
@@ -27,6 +28,30 @@ class GoCovParserTest extends AbstractParserTest {
     @Override
     CoverageParser createParser(final ProcessingMode processingMode) {
         return new GoCovParser(processingMode);
+    }
+
+    @Test
+    void shouldCountEachLineOnceForOverlappingBlocks() {
+        String profile = """
+                mode: set
+                github.com/example/project/pkg/file.go:5.1,5.4 1 1
+                github.com/example/project/pkg/file.go:5.5,5.9 1 0
+                github.com/example/project/pkg/file.go:6.1,6.4 1 0
+                github.com/example/project/pkg/file.go:6.5,6.9 1 0
+                """;
+        var report = createParser(ProcessingMode.FAIL_FAST).parse(new StringReader(profile), "profile.out", getLog());
+        assertThat(report.aggregateValues())
+                .contains(
+                        new CoverageBuilder()
+                                .withMetric(LINE)
+                                .withCovered(1)
+                                .withTotal(2)
+                                .build(),
+                        new CoverageBuilder()
+                                .withMetric(INSTRUCTION)
+                                .withCovered(1)
+                                .withTotal(4)
+                                .build());
     }
 
     @Test

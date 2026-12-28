@@ -189,6 +189,7 @@ public class GoCovParser extends CoverageParser {
         return coveredRangesPerFile.getOrDefault(file.getId(), List.of()).stream()
                 .map(LineRange::getLines)
                 .flatMap(Collection::stream)
+                .distinct()
                 .collect(Collectors.toList());
     }
 
