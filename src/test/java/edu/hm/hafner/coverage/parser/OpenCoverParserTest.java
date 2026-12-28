@@ -140,7 +140,18 @@ class OpenCoverParserTest extends AbstractParserTest {
 
     @Test
     void shouldReadWithMissingSourceLine() {
-        readReport("opencover-missing-source-line.xml", new OpenCoverParser(ProcessingMode.IGNORE_ERRORS));
+        var root = readReport("opencover-missing-source-line.xml", new OpenCoverParser(ProcessingMode.IGNORE_ERRORS));
+
+        // without line numbers, there are no lines that could be counted
+        assertThat(root.aggregateValues())
+                .contains(
+                        Coverage.nullObject(LINE),
+                        Coverage.valueOf(INSTRUCTION, "1/1"),
+                        Coverage.valueOf(METHOD, "1/1"),
+                        new Value(LOC, 0));
+        assertThat(root.getAllFileNodes())
+                .singleElement()
+                .satisfies(file -> assertThat(file).hasNoCoveredLines().hasNoMissedLines());
     }
 
     @Test
@@ -236,21 +247,24 @@ class OpenCoverParserTest extends AbstractParserTest {
     @Test
     void shouldReportWithSkippedModules() {
         var module = readReport("opencover-withskippedmodules.xml");
+        assertThat(getLog().getInfoMessages())
+                .contains("Skipped 206 methods without a resolvable FileRef in module 'OpenCover.Framework'");
         assertThat(module.getAll(MODULE)).hasSize(2);
         assertThat(module.getAll(PACKAGE)).hasSize(1);
         assertThat(module.getAll(FILE)).hasSize(25);
-        assertThat(module.getAll(CLASS)).hasSize(15);
-        assertThat(module.getAll(METHOD)).hasSize(112);
+        assertThat(module.getAll(CLASS)).hasSize(45);
+        assertThat(module.getAll(METHOD)).hasSize(207);
 
         assertThat(module.aggregateValues())
                 .contains(
                         Coverage.valueOf(MODULE, "2/2"),
                         Coverage.valueOf(PACKAGE, "1/1"),
-                        Coverage.valueOf(METHOD, "99/112"),
-                        Coverage.valueOf(BRANCH, "336/394"),
-                        Coverage.valueOf(INSTRUCTION, "820/839"),
-                        new Value(CYCLOMATIC_COMPLEXITY, 268),
-                        new Value(LOC, 839));
+                        Coverage.valueOf(METHOD, "207/207"),
+                        Coverage.valueOf(LINE, "1401/1419"),
+                        Coverage.valueOf(BRANCH, "769/883"),
+                        Coverage.valueOf(INSTRUCTION, "1577/1613"),
+                        new Value(CYCLOMATIC_COMPLEXITY, 570),
+                        new Value(LOC, 1419));
     }
 
     @Test
@@ -331,9 +345,43 @@ class OpenCoverParserTest extends AbstractParserTest {
         var root = readReport("opencover-withskippedmodules.xml");
 
         // line 38 has one visited sequence point and one that is not visited
-        assertThat(root.findFile("MemoryManager.cs"))
-                .hasValueSatisfying(file ->
-                        assertThat(file.getCoveredLines()).contains(37, 38, 40).doesNotContain(39));
+        assertThat(root.findFile("MemoryManager.cs")).hasValueSatisfying(file -> {
+            assertThat(file.getCoveredLines()).contains(37, 38, 40).doesNotContain(39);
+            assertThat(file.findMethod("AllocateMemoryBuffer", "(System.Int32,System.UInt32)"))
+                    .hasValueSatisfying(method -> assertThat(method)
+                            .hasValues(createLineCoverage(14, 0), Coverage.valueOf(INSTRUCTION, "14/15")));
+        });
+    }
+
+    @Test
+    @Issue("https://github.com/jenkinsci/coverage-model/issues/400")
+    void shouldCombineSequencePointsFromMethodsSharingALine() {
+        var file = readReport("opencover-shared-lines.xml").findFile("Foo.cs").orElseThrow();
+
+        assertThat(file).hasCoveredLines(10, 11);
+        assertThat(file.getAll(METHOD)).hasSize(2);
+    }
+
+    @Test
+    @Issue("https://github.com/jenkinsci/coverage-model/issues/400")
+    void shouldKeepBranchesFromMethodsSharingALine() {
+        var file = readReport("opencover-shared-lines.xml").findFile("Foo.cs").orElseThrow();
+
+        assertThat(file.getCoveredOfLine(12)).isEqualTo(1);
+        assertThat(file.getMissedOfLine(12)).isEqualTo(1);
+    }
+
+    @Test
+    @Issue("https://github.com/jenkinsci/coverage-model/issues/400")
+    void shouldKeepPartialClassLinesInTheirOwnFiles() {
+        var root = readReport("opencover-shared-lines.xml");
+
+        assertThat(root.findFile("Foo.cs"))
+                .hasValueSatisfying(file -> assertThat(file).hasCoveredLines(20));
+        assertThat(root.findFile("Foo.Designer.cs")).hasValueSatisfying(file -> {
+            assertThat(file).hasOnlyMissedLines(20);
+            assertThat(file.getAll(METHOD)).hasSize(1);
+        });
     }
 
     private void verifyLineCoverage(final FileNode a) {

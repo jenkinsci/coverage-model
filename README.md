@@ -47,6 +47,11 @@ The second part consists of parsers for several report formats:
   - [JaCoCo](https://www.jacoco.org) code coverage results
   - [LCOV](https://github.com/linux-test-project/lcov) code coverage results
   - [OpenCover](https://github.com/OpenCover/opencover) code coverage results
+    - File-level branch counters include the branch points reported by each method on a source line.
+      When the C# compiler copies a conditional field initializer into multiple constructors, each copy contributes
+      to the total. For example, two constructors can report three of four branches covered even when tests
+      took both paths in the source initializer. OpenCover does not identify which branch points in different
+      methods represent copies of the same source decision.
   - [VectorCAST](https://www.vector.com/int/en/products/products-a-z/software/vectorcast) code coverage results including MC/DC, Function, Function Call coverages
   - [TRACE32](https://www.lauterbach.com) code coverage results
 * Mutation Coverage
