@@ -796,7 +796,7 @@ public abstract class Node implements Serializable {
             result.add(remaining);
         }
         nodes.stream().filter(node -> node.getMetric() != Metric.MODULE).forEach(result::add);
-        return result;
+        return List.copyOf(result);
     }
 
     private static boolean isUnnamedModule(final Node node) {
