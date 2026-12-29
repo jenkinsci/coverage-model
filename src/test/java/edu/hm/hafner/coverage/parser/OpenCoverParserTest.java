@@ -260,11 +260,11 @@ class OpenCoverParserTest extends AbstractParserTest {
                         Coverage.valueOf(MODULE, "2/2"),
                         Coverage.valueOf(PACKAGE, "1/1"),
                         Coverage.valueOf(METHOD, "207/207"),
-                        Coverage.valueOf(LINE, "1401/1419"),
+                        Coverage.valueOf(LINE, "1355/1373"),
                         Coverage.valueOf(BRANCH, "769/883"),
                         Coverage.valueOf(INSTRUCTION, "1577/1613"),
                         new Value(CYCLOMATIC_COMPLEXITY, 570),
-                        new Value(LOC, 1419));
+                        new Value(LOC, 1373));
     }
 
     @Test
@@ -359,6 +359,17 @@ class OpenCoverParserTest extends AbstractParserTest {
         var file = readReport("opencover-shared-lines.xml").findFile("Foo.cs").orElseThrow();
 
         assertThat(file).hasCoveredLines(10, 11);
+        assertThat(file.getAll(METHOD)).hasSize(2);
+    }
+
+    @Test
+    @Issue("https://github.com/jenkinsci/coverage-model/issues/421")
+    void shouldCountSharedLinesOnceInFileAndClass() {
+        var file = readReport("opencover-shared-lines.xml").findFile("Foo.cs").orElseThrow();
+        assertThat(file.getValue(LINE)).contains(Coverage.valueOf(LINE, "4/4"));
+        assertThat(file.getAll(CLASS))
+                .singleElement()
+                .satisfies(node -> assertThat(node.getValue(LINE)).contains(Coverage.valueOf(LINE, "4/4")));
         assertThat(file.getAll(METHOD)).hasSize(2);
     }
 
