@@ -64,6 +64,15 @@ class NunitParserTest extends AbstractParserTest {
         assertThat(getFirstTest(tree).getDescription()).contains("Intentional failure");
 
         assertThat(tree.aggregateValues()).contains(new Value(Metric.TESTS, 28));
+        var results = tree.getAll(Metric.CLASS).stream()
+                .map(ClassNode.class::cast)
+                .map(ClassNode::getTestCases)
+                .flatMap(Collection::stream)
+                .map(TestCase::getResult)
+                .toList();
+        assertThat(results).filteredOn(TestResult.PASSED::equals).hasSize(18);
+        assertThat(results).filteredOn(TestResult.FAILED::equals).hasSize(2);
+        assertThat(results).filteredOn(TestResult.SKIPPED::equals).hasSize(8);
     }
 
     @Test
