@@ -28,6 +28,9 @@ public class NunitParser extends AbstractTestParser {
     private static final String PASSED = "Passed";
     private static final String FAILED = "Failed";
     private static final String SKIPPED = "Skipped";
+    private static final String SUCCESS = "Success";
+    private static final String FAILURE_RESULT = "Failure";
+    private static final String ERROR = "Error";
 
     /** Creates a new instance of {@link NunitParser}. */
     public NunitParser() {
@@ -78,10 +81,10 @@ public class NunitParser extends AbstractTestParser {
     private void readStatus(final StartElement testCaseElement, final TestCaseBuilder builder) {
         var status = getValueOf(testCaseElement, RESULT);
         switch (status) {
-            case PASSED:
+            case PASSED, SUCCESS:
                 builder.withStatus(TestCase.TestResult.PASSED);
                 break;
-            case FAILED:
+            case FAILED, FAILURE_RESULT, ERROR:
                 builder.withStatus(TestCase.TestResult.FAILED);
                 break;
             case SKIPPED:

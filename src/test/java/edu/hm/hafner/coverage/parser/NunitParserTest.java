@@ -13,11 +13,28 @@ import edu.hm.hafner.coverage.PackageNode;
 import edu.hm.hafner.coverage.TestCase;
 import edu.hm.hafner.coverage.TestCase.TestResult;
 import edu.hm.hafner.coverage.Value;
+import java.io.StringReader;
 import java.util.Collection;
 import java.util.NoSuchElementException;
 import org.junit.jupiter.api.Test;
 
 class NunitParserTest extends AbstractParserTest {
+    @Test
+    void shouldReadNunit2ResultStatuses() {
+        var xml = """
+                <test-results><test-suite name="Fixture"><results>
+                  <test-case name="passes" executed="True" result="Success" />
+                  <test-case name="fails" executed="True" result="Failure" />
+                  <test-case name="errors" executed="True" result="Error" />
+                  <test-case name="ignored" executed="False" result="Ignored" />
+                </results></test-suite></test-results>
+                """;
+        var tree = new NunitParser().parse(new StringReader(xml), "nunit2.xml", getLog());
+        var tests = ((ClassNode) tree.getAll(Metric.CLASS).getFirst()).getTestCases();
+        assertThat(tests.stream().map(TestCase::getResult).toList())
+                .containsExactlyInAnyOrder(TestResult.PASSED, TestResult.FAILED, TestResult.FAILED, TestResult.SKIPPED);
+    }
+
     @Override
     CoverageParser createParser(final ProcessingMode processingMode) {
         return new NunitParser(processingMode);
