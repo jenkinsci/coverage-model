@@ -11,6 +11,7 @@ import edu.hm.hafner.coverage.Node;
 import java.io.StringReader;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
+import org.junitpioneer.jupiter.DefaultLocale;
 
 /** Tests for {@link Trace32Parser} - focuses on single file reports. */
 class Trace32ParserTest extends AbstractParserTest {
@@ -250,5 +251,18 @@ class Trace32ParserTest extends AbstractParserTest {
         assertThat(root.findClass("main"))
                 .hasValueSatisfying(node -> assertThat(node.getValue(Metric.INSTRUCTION))
                         .contains(Coverage.valueOf(Metric.INSTRUCTION, "3/4")));
+    }
+
+    @Test
+    @DefaultLocale("tr-TR")
+    void shouldReadMetricsIndependentlyOfDefaultLocale() {
+        var root = readReport("trace32-stmt.xml");
+
+        assertThat(root.getValue(Metric.INSTRUCTION))
+                .isPresent()
+                .get()
+                .isInstanceOfSatisfying(
+                        Coverage.class,
+                        coverage -> assertThat(coverage.getTotal()).isPositive());
     }
 }
