@@ -63,4 +63,4 @@ The second part consists of parsers for several report formats:
 * Software Metrics
   * [PMD software metrics](https://github.com/uhafner/codingstyle-pom/blob/main/pom.xml#L945-L960) via a patched version of [PMD](https://pmd.github.io/)
 
-All source code is licensed under the MIT license. Contributions to this library are welcome!
+All source code is licensed under the MIT license. Contributions to this library are welcome, please refer to the separate [CONTRIBUTING](CONTRIBUTING.md) document for details.
