@@ -16,8 +16,15 @@ import edu.hm.hafner.coverage.FileNode;
 import edu.hm.hafner.coverage.ModuleNode;
 import edu.hm.hafner.coverage.Node;
 import edu.hm.hafner.coverage.Value;
+import java.io.IOException;
 import java.io.StringReader;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 class GoCovParserTest extends AbstractParserTest {
     @Override
@@ -61,6 +68,12 @@ class GoCovParserTest extends AbstractParserTest {
         var report = readReport("go-coverage-atomic.out", ProcessingMode.IGNORE_ERRORS);
 
         assertThat(report).hasName("github.com/example");
+        assertThat(report.getFiles())
+                .containsExactlyInAnyOrder(
+                        "github.com/example/project/cmd/file3.go",
+                        "github.com/example/project/pkg/db/file2.go",
+                        "github.com/example/project/pkg/test/file4.go",
+                        "github.com/example/project/pkg/utils/file1.go");
 
         verifyReport(report);
 
@@ -75,6 +88,13 @@ class GoCovParserTest extends AbstractParserTest {
     @Test
     void shouldMapMultipleModulesWithoutOrg() {
         var report = readReport("go-relative-import.out");
+
+        assertThat(report.getFiles())
+                .containsExactlyInAnyOrder(
+                        "example/common/pkg/db/file2.go",
+                        "example/common/pkg/test/file4.go",
+                        "example/project/cmd/file3.go",
+                        "example/project/pkg/utils/file1.go");
 
         verifyReport(report);
 
@@ -107,14 +127,92 @@ class GoCovParserTest extends AbstractParserTest {
                         .hasCoveredLines(5, 6, 7, 8, 10, 11, 12, 13, 14, 15));
     }
 
+    @ParameterizedTest(name = "[{index}] Import path: {0}")
+    @CsvSource({
+        "main.go, -, -, -",
+        "ext/sum.go, ext, ext, -",
+        "example.com/internal/helper.go, example.com, example.com, internal",
+        "github.com/example/project/main.go, github.com/example, project, -",
+        "github.com/example/project/pkg/db/file.go, github.com/example, project, pkg.db",
+        "example/project/cmd/file.go, example, project, cmd"
+    })
+    void shouldKeepImportPath(
+            final String importPath, final String projectName, final String moduleName, final String packageName) {
+        var report = parse("mode: set\n" + importPath + ":3.16,5.2 1 1\n");
+
+        assertThat(report).hasName(projectName);
+        assertThat(report.getChildren())
+                .singleElement()
+                .satisfies(module -> assertThat(module).hasName(moduleName));
+        assertThat(report.getAll(PACKAGE)).map(Node::getName).containsExactly(packageName);
+        assertThat(report.getAllFileNodes())
+                .singleElement()
+                .satisfies(file -> assertThat(file).hasRelativePath(importPath).hasCoveredLines(3, 4, 5));
+    }
+
+    @Test
+    void shouldNotMixFilesOfDifferentProjects() {
+        var report = parse("""
+                mode: set
+                github.com/one/project/pkg/file.go:3.16,5.2 1 1
+                github.com/two/project/pkg/file.go:3.16,5.2 1 0
+                """);
+
+        assertThat(report.getAllFileNodes())
+                .satisfiesExactlyInAnyOrder(
+                        one -> assertThat(one)
+                                .hasRelativePath("github.com/one/project/pkg/file.go")
+                                .hasCoveredLines(3, 4, 5)
+                                .hasNoMissedLines(),
+                        two -> assertThat(two)
+                                .hasRelativePath("github.com/two/project/pkg/file.go")
+                                .hasNoCoveredLines()
+                                .hasMissedLines(3, 4, 5));
+    }
+
+    /**
+     * Resolves the files of the <a href="https://github.com/egonelbre/exp/tree/main/coverage_example/demo">demo
+     * project</a> of <a href="https://github.com/jenkinsci/coverage-model/issues/263">issue 263</a>.
+     *
+     * @param workspace the workspace with the module files
+     * @throws IOException if the files could not be created
+     */
+    @Test
+    void shouldResolveFilesOfReport(@TempDir final Path workspace) throws IOException {
+        createModule(workspace, "hello.test");
+        createModule(workspace.resolve("hack/ext"), "ext");
+        createModule(workspace.resolve("hack/extsub"), "ext/sub");
+
+        var report = readReport("go-demo.out");
+
+        assertThat(report.getFiles())
+                .containsExactlyInAnyOrder(
+                        "ext/sum.go",
+                        "ext/stat/minmax.go",
+                        "ext/sub/sub.go",
+                        "hello.test/main.go",
+                        "hello.test/cpu/main.go");
+
+        var resolver = new GoModuleResolver(workspace);
+        assertThat(report.getFiles().stream().map(resolver::resolve).flatMap(Optional::stream))
+                .containsExactlyInAnyOrder(
+                        "hack/ext/sum.go", "hack/ext/stat/minmax.go", "hack/extsub/sub.go", "main.go", "cpu/main.go");
+    }
+
+    private void createModule(final Path folder, final String name) throws IOException {
+        Files.createDirectories(folder);
+        Files.writeString(folder.resolve("go.mod"), "module " + name + "\n");
+    }
+
+    private ModuleNode parse(final String profile) {
+        return createParser(ProcessingMode.FAIL_FAST).parse(new StringReader(profile), "profile.out", getLog());
+    }
+
     private void verifyReport(final ModuleNode report) {
         assertThat(report.getAll(PACKAGE))
                 .hasSize(4)
                 .map(Node::getName)
                 .containsExactlyInAnyOrder("pkg.utils", "pkg.db", "cmd", "pkg.test");
-        assertThat(report.getFiles())
-                .containsExactlyInAnyOrder(
-                        "pkg/utils/file1.go", "pkg/db/file2.go", "pkg/test/file4.go", "cmd/file3.go");
         assertThat(report.getAll(CLASS)).isEmpty();
 
         var builder = new CoverageBuilder();
