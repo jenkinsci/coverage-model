@@ -100,6 +100,14 @@ public enum Metric {
             MetricTendency.SMALLER_IS_BETTER,
             MetricValueType.METHOD_METRIC,
             new IntegerFormatter()),
+    /** Combines the cyclomatic complexity and the line coverage of a method, see {@link Computation#CHANGE_RISK}. */
+    CRAP(
+            "Change Risk Anti-Patterns",
+            "CRAP",
+            Computation.CHANGE_RISK,
+            MetricTendency.SMALLER_IS_BETTER,
+            MetricValueType.METHOD_METRIC,
+            new ScoreFormatter()),
     ACCESS_TO_FOREIGN_DATA(
             "Access to Foreign Data",
             "Foreign Data",
@@ -485,7 +493,7 @@ public enum Metric {
          * perfect.
          */
         RATE,
-        /** A number of elements (e.g., the lines of code or the cyclomatic complexity). */
+        /** A number of elements or a score (e.g., the lines of code, the cyclomatic complexity, or the CRAP score). */
         COUNT;
 
         /**
@@ -529,6 +537,12 @@ public enum Metric {
          * number of lines of the line coverage.
          */
         LINES_OF_CODE,
+        /**
+         * The CRAP score of a method is derived from its cyclomatic complexity and line coverage: {@code complexity^2 *
+         * (1 - coverage)^3 + complexity}. The value of all other nodes is the maximum of the values of all children,
+         * i.e., the score of the method with the highest risk.
+         */
+        CHANGE_RISK,
         /**
          * The number of distinct elements, e.g., the authors of the changed files. An element is part of the values of
          * several children, so the value cannot be derived from the children: only values that are stored in a node are
@@ -646,6 +660,17 @@ public enum Metric {
                 return super.format(locale, 9_999.0 / 10_000.0);
             }
             return percentage;
+        }
+    }
+
+    /** A score is a number that is shown with decimals. */
+    private static class ScoreFormatter extends MetricFormatter {
+        @Serial
+        private static final long serialVersionUID = 2264803914350731582L;
+
+        @Override
+        MetricUnit getUnit() {
+            return MetricUnit.COUNT;
         }
     }
 
