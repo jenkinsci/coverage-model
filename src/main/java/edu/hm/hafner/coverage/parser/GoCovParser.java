@@ -185,12 +185,11 @@ public class GoCovParser extends CoverageParser {
         }
     }
 
-    private List<Integer> getLines(final Map<String, List<LineRange>> coveredRangesPerFile, final FileNode file) {
+    private Set<Integer> getLines(final Map<String, List<LineRange>> coveredRangesPerFile, final FileNode file) {
         return coveredRangesPerFile.getOrDefault(file.getId(), List.of()).stream()
                 .map(LineRange::getLines)
                 .flatMap(Collection::stream)
-                .distinct()
-                .collect(Collectors.toList());
+                .collect(Collectors.toSet());
     }
 
     private void merge(final Map<String, List<LineRange>> map, final String key, final LineRange value) {
