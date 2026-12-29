@@ -17,6 +17,9 @@ final class ValueCalculator {
     private static final List<Metric> COVERAGE_INDICATORS = List.of(
             Metric.INSTRUCTION, Metric.LINE, Metric.BRANCH, Metric.MCDC_PAIR, Metric.FUNCTION_CALL, Metric.MUTATION);
 
+    /** Scores with a larger value are rounded to an integer, otherwise the numerator of the fraction would overflow. */
+    private static final double MAX_SCORE_WITH_DECIMALS = 1_000_000;
+
     /**
      * Returns the value of the specified metric for the subtree that is spanned by the specified node. The
      * {@link MetricAggregation#OVERALL overall} value combines all values of the subtree. The
@@ -105,6 +108,7 @@ final class ValueCalculator {
             case SUM -> sumValuesOfChildren(node, metric);
             case MEAN -> computeMeanOfTargetNodes(node, metric);
             case LINES_OF_CODE -> computeLinesOfCode(node);
+            case CHANGE_RISK -> computeChangeRisk(node);
             case DISTINCT -> Optional.empty();
         };
     }
@@ -146,6 +150,38 @@ final class ValueCalculator {
 
     private Value getTotalLines(final Value lineCoverage) {
         return new Value(Metric.LOC, ((Coverage) lineCoverage).getTotal());
+    }
+
+    /**
+     * Computes the CRAP score (change risk anti-patterns) of a method. The value of all other nodes is the maximum of
+     * the values of the children. Some tools report a complexity of 0 if they do not compute it, then there is no
+     * score.
+     *
+     * @param node the root of the subtree
+     * @return the score or an empty result if there is no method with a cyclomatic complexity and line coverage
+     */
+    private Optional<Value> computeChangeRisk(final Node node) {
+        if (node.getMetric() == Metric.METHOD) {
+            return getStoredValue(node, Metric.LINE)
+                    .filter(this::isNotEmpty)
+                    .map(Coverage.class::cast)
+                    .flatMap(coverage -> getStoredValue(node, Metric.CYCLOMATIC_COMPLEXITY)
+                            .filter(complexity -> complexity.asDouble() > 0)
+                            .map(complexity -> computeChangeRisk(complexity.asDouble(), coverage)));
+        }
+        return node.getChildren().stream()
+                .map(child -> computeOverallValue(child, Metric.CRAP))
+                .flatMap(Optional::stream)
+                .reduce(Value::max);
+    }
+
+    private Value computeChangeRisk(final double complexity, final Coverage lineCoverage) {
+        var missedRatio = (double) lineCoverage.getMissed() / lineCoverage.getTotal();
+        var score = complexity * complexity * Math.pow(missedRatio, 3) + complexity;
+        if (score > MAX_SCORE_WITH_DECIMALS) {
+            return new Value(Metric.CRAP, (int) Math.rint(score));
+        }
+        return new Value(Metric.CRAP, Math.rint(score * 100) / 100);
     }
 
     /**

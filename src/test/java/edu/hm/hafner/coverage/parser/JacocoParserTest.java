@@ -261,7 +261,17 @@ class JacocoParserTest extends AbstractParserTest {
 
         assertThat(tree)
                 .hasOnlyMetrics(
-                        MODULE, PACKAGE, FILE, CLASS, METHOD, LINE, INSTRUCTION, BRANCH, CYCLOMATIC_COMPLEXITY, LOC);
+                        MODULE,
+                        PACKAGE,
+                        FILE,
+                        CLASS,
+                        METHOD,
+                        LINE,
+                        INSTRUCTION,
+                        BRANCH,
+                        CYCLOMATIC_COMPLEXITY,
+                        LOC,
+                        CRAP);
 
         var builder = new CoverageBuilder();
 
@@ -282,7 +292,8 @@ class JacocoParserTest extends AbstractParserTest {
                                 .withMissed(90)
                                 .build(),
                         new Value(LOC, 294 + 29),
-                        new Value(CYCLOMATIC_COMPLEXITY, 160));
+                        new Value(CYCLOMATIC_COMPLEXITY, 160),
+                        new Value(CRAP, 6));
 
         assertThat(tree.getChildren())
                 .hasSize(1)
@@ -321,7 +332,17 @@ class JacocoParserTest extends AbstractParserTest {
 
         assertThat(tree)
                 .hasOnlyMetrics(
-                        MODULE, PACKAGE, FILE, CLASS, METHOD, LINE, INSTRUCTION, BRANCH, CYCLOMATIC_COMPLEXITY, LOC);
+                        MODULE,
+                        PACKAGE,
+                        FILE,
+                        CLASS,
+                        METHOD,
+                        LINE,
+                        INSTRUCTION,
+                        BRANCH,
+                        CYCLOMATIC_COMPLEXITY,
+                        LOC,
+                        CRAP);
 
         var builder = new CoverageBuilder();
 

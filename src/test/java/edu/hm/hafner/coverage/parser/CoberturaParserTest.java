@@ -462,7 +462,8 @@ class CoberturaParserTest extends AbstractParserTest {
 
         var builder = new CoverageBuilder();
 
-        assertThat(tree).hasOnlyMetrics(MODULE, PACKAGE, FILE, CLASS, METHOD, LINE, BRANCH, CYCLOMATIC_COMPLEXITY, LOC);
+        assertThat(tree)
+                .hasOnlyMetrics(MODULE, PACKAGE, FILE, CLASS, METHOD, LINE, BRANCH, CYCLOMATIC_COMPLEXITY, LOC, CRAP);
         assertThat(tree.aggregateValues())
                 .containsExactly(
                         builder.withMetric(MODULE).withCovered(1).withMissed(0).build(),
@@ -473,7 +474,8 @@ class CoberturaParserTest extends AbstractParserTest {
                         builder.withMetric(LINE).withCovered(44).withMissed(9).build(),
                         builder.withMetric(BRANCH).withCovered(3).withMissed(1).build(),
                         new Value(LOC, 44 + 9),
-                        new Value(CYCLOMATIC_COMPLEXITY, 8));
+                        new Value(CYCLOMATIC_COMPLEXITY, 8),
+                        new Value(CRAP, 4.05));
     }
 
     @Test
@@ -521,7 +523,8 @@ class CoberturaParserTest extends AbstractParserTest {
         assertThat(root.getAll(CLASS)).hasSize(5);
         assertThat(root.getAll(METHOD)).hasSize(10);
 
-        assertThat(root).hasOnlyMetrics(MODULE, PACKAGE, FILE, CLASS, METHOD, LINE, BRANCH, CYCLOMATIC_COMPLEXITY, LOC);
+        assertThat(root)
+                .hasOnlyMetrics(MODULE, PACKAGE, FILE, CLASS, METHOD, LINE, BRANCH, CYCLOMATIC_COMPLEXITY, LOC, CRAP);
 
         var files = root.getAllFileNodes();
         assertThat(files)
@@ -597,7 +600,8 @@ class CoberturaParserTest extends AbstractParserTest {
                                 .build(),
                         builder.withMetric(BRANCH).withCovered(2).withMissed(2).build(),
                         new Value(LOC, 63 + 19),
-                        new Value(CYCLOMATIC_COMPLEXITY, 22));
+                        new Value(CYCLOMATIC_COMPLEXITY, 22),
+                        new Value(CRAP, 7));
 
         verifyCoverageMetrics(root);
 

@@ -2,6 +2,7 @@ package edu.hm.hafner.coverage;
 
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import java.io.Serial;
+import java.util.NavigableSet;
 import java.util.Objects;
 import org.apache.commons.lang3.Strings;
 
@@ -65,6 +66,15 @@ public final class MethodNode extends Node {
     @Override
     public Metric getMetric() {
         return Metric.METHOD;
+    }
+
+    @Override
+    public NavigableSet<Metric> getMetrics() {
+        var metrics = super.getMetrics();
+        if (getValue(Metric.CRAP).isPresent()) { // depends on the values of other metrics
+            metrics.add(Metric.CRAP);
+        }
+        return metrics;
     }
 
     @Serial

@@ -38,6 +38,10 @@ cyclomatic complexity with respect to a reference build.
 
 Supported metrics are code coverage (line, branch, instruction), mutation coverage (mutation killed rate, test strength), tests (number of tests), and general software metrics (lines of code, non-commenting source statements, cyclomatic complexity, cognitive complexity, NPath-complexity, and class cohesion).
 
+The metric `CRAP` (Change Risk Anti-Patterns) shows the risk of changing a method: a complex method without tests has a
+high value. It is computed for all methods with a cyclomatic complexity and line coverage:
+`complexity² × (1 − coverage)³ + complexity`. The value of classes, files, or packages is the maximum of all methods.
+
 The second part consists of parsers for several report formats:
 
 - Code Coverage
