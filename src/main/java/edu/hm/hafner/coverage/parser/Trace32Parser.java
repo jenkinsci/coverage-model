@@ -63,7 +63,7 @@ public class Trace32Parser extends CoverageParser {
         NEVER;
 
         static Fields fromTag(final String tag) throws IllegalArgumentException {
-            return Fields.valueOf(tag.toUpperCase(Locale.getDefault()));
+            return Fields.valueOf(tag.toUpperCase(Locale.ENGLISH));
         }
     }
 

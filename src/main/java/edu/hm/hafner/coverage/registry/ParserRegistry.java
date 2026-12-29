@@ -16,6 +16,7 @@ import edu.hm.hafner.coverage.parser.StrykerParser;
 import edu.hm.hafner.coverage.parser.Trace32Parser;
 import edu.hm.hafner.coverage.parser.VectorCastParser;
 import edu.hm.hafner.coverage.parser.XunitParser;
+import java.util.Locale;
 import org.apache.commons.lang3.StringUtils;
 
 /**
@@ -52,7 +53,7 @@ public class ParserRegistry {
      */
     public CoverageParser get(final String parserName, final ProcessingMode processingMode) {
         try {
-            return get(CoverageParserType.valueOf(StringUtils.upperCase(parserName)), processingMode);
+            return get(CoverageParserType.valueOf(StringUtils.upperCase(parserName, Locale.ENGLISH)), processingMode);
         } catch (IllegalArgumentException exception) {
             throw new IllegalArgumentException("Unknown parser name: " + parserName, exception);
         }
