@@ -14,7 +14,6 @@ import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.Reader;
 import java.io.Serial;
-import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
@@ -29,7 +28,10 @@ import java.util.stream.Collectors;
 import org.apache.commons.lang3.StringUtils;
 
 /**
- * A parser for Go coverage reports.
+ * A parser for Go coverage reports. These reports identify a source file using the import path of its package, e.g.
+ * {@code example.com/module/package/file.go}. This import path is stored as relative path of the file nodes, use the
+ * {@link GoModuleResolver} to map it to a file in the workspace. The report does not contain the names of the Go
+ * modules, so the names of the module and package nodes are derived from the structure of the import path.
  *
  * @see <a href="https://go.dev/doc/build-cover">Go coverage profiling support</a>
  * @author Ullrich Hafner
@@ -39,14 +41,11 @@ public class GoCovParser extends CoverageParser {
     private static final long serialVersionUID = -4511292826873362408L;
 
     private static final PathUtil PATH_UTIL = new PathUtil();
-    private static final Pattern LINE_PATTERN = Pattern.compile("(?:(?<org>[^/\\\\:]+\\.[^/\\\\:]+)[/\\\\])?"
-            + "(?<project>[^/\\\\:]+)[/\\\\]"
-            + "(?<module>[^/\\\\:]+)[/\\\\]"
-            + "(?<package>.*[/\\\\]?.*)[/\\\\]"
-            + "(?<file>[^/\\\\:]+):"
+    private static final String SLASH = "/";
+    private static final Pattern LINE_PATTERN = Pattern.compile("(?<path>[^:]+):"
             + "(?<lineStart>\\d+)\\.(?<columnStart>\\d+),"
-            + "(?<lineEnd>\\d+)\\.(?<columnEnd>\\d+)\\s*"
-            + "(?<statements>\\d+)\\s*"
+            + "(?<lineEnd>\\d+)\\.(?<columnEnd>\\d+)\\s+"
+            + "(?<statements>\\d+)\\s+"
             + "(?<executions>\\d+)");
 
     /** Creates a new instance of {@link GoCovParser}. */
@@ -78,32 +77,20 @@ public class GoCovParser extends CoverageParser {
             var blocks = new LinkedHashMap<String, Block>();
 
             var builder = new TreeStringBuilder();
-            var modules = new HashSet<ModuleNode>();
+            var modules = new LinkedHashMap<String, ModuleNode>();
             var projectName = StringUtils.EMPTY;
             while (stream.hasNext()) {
                 var line = stream.next();
                 var matcher = LINE_PATTERN.matcher(line);
                 if (matcher.find()) {
-                    projectName = getOrganisation(matcher) + matcher.group("project");
+                    var importPath = ImportPath.parse(matcher.group("path"));
+                    projectName = importPath.projectName();
 
-                    var moduleName = matcher.group("module");
-                    var possibleModule = modules.stream()
-                            .filter(m -> m.getName().equals(moduleName))
-                            .findFirst();
-                    ModuleNode module;
-                    if (possibleModule.isEmpty()) {
-                        module = new ModuleNode(moduleName);
-                        modules.add(module);
-                    } else {
-                        module = possibleModule.get();
-                    }
-
-                    var packageName = matcher.group("package");
-                    var packageNode = module.findOrCreatePackageNode(packageName);
-
-                    var file = matcher.group("file");
-                    var fileNode = packageNode.findOrCreateFileNode(
-                            file, builder.intern(PATH_UTIL.getRelativePath(Path.of(packageName, file))));
+                    var fileNode = modules.computeIfAbsent(importPath.moduleName(), ModuleNode::new)
+                            .findOrCreatePackageNode(importPath.packageName())
+                            .findOrCreateFileNode(
+                                    importPath.fileName(),
+                                    builder.intern(PATH_UTIL.getRelativePath(importPath.path())));
 
                     var instructions = asInt(matcher, "statements");
                     var range = new LineRange(asInt(matcher, "lineStart"), asInt(matcher, "lineEnd"));
@@ -135,7 +122,7 @@ public class GoCovParser extends CoverageParser {
             handleEmptyResults(reportFile, log, modules.isEmpty());
 
             var container = new ModuleNode(projectName);
-            container.addAllChildren(modules);
+            container.addAllChildren(modules.values());
             return container;
         } catch (IOException exception) {
             throw new ParsingException(exception, "Can't read the coverage report: %s", reportFile);
@@ -145,14 +132,6 @@ public class GoCovParser extends CoverageParser {
     private String getPosition(final Matcher matcher) {
         return matcher.group("lineStart") + "." + matcher.group("columnStart") + "," + matcher.group("lineEnd") + "."
                 + matcher.group("columnEnd");
-    }
-
-    private String getOrganisation(final Matcher matcher) {
-        var org = matcher.group("org");
-        if (org == null) {
-            return StringUtils.EMPTY;
-        }
-        return org + "/";
     }
 
     private void buildCoverages(
@@ -218,6 +197,50 @@ public class GoCovParser extends CoverageParser {
     private record Block(String fileId, LineRange range, int statements, boolean covered) {
         Block merge(final Block other) {
             return new Block(fileId, range, statements, covered || other.covered);
+        }
+    }
+
+    /**
+     * The import path of a Go source file.
+     *
+     * @param path the complete import path of the file
+     * @param projectName the name of the project
+     * @param moduleName the name of the module
+     * @param packageName the name of the package, might be empty
+     * @param fileName the name of the file
+     */
+    private record ImportPath(String path, String projectName, String moduleName, String packageName, String fileName) {
+        private static final int MINIMUM_SEGMENTS_WITH_MODULE = 4;
+
+        /**
+         * Splits the import path of a file. Long paths have the structure {@code [host/]project/module/package/file},
+         * in short paths the first segment is used for the project and the module.
+         *
+         * @param importPath the import path of the file
+         * @return the segments of the import path
+         */
+        static ImportPath parse(final String importPath) {
+            var path = importPath.replace('\\', '/');
+            var segments = List.of(StringUtils.split(path, SLASH));
+            var file = segments.size() - 1;
+            if (file < 1) {
+                return new ImportPath(path, EMPTY, EMPTY, StringUtils.EMPTY, path);
+            }
+            if (segments.size() < MINIMUM_SEGMENTS_WITH_MODULE) {
+                var name = segments.get(0);
+                return new ImportPath(path, name, name, join(segments, 1, file), segments.get(file));
+            }
+            var module = segments.get(0).contains(".") ? 2 : 1;
+            return new ImportPath(
+                    path,
+                    join(segments, 0, module),
+                    segments.get(module),
+                    join(segments, module + 1, file),
+                    segments.get(file));
+        }
+
+        private static String join(final List<String> segments, final int start, final int end) {
+            return String.join(SLASH, segments.subList(start, end));
         }
     }
 }
