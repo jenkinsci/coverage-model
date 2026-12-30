@@ -210,6 +210,63 @@ public enum Metric {
             Computation.SUM,
             MetricTendency.SMALLER_IS_BETTER,
             MetricValueType.FILE_METRIC,
+            new IntegerFormatter()),
+
+    /**
+     * Architecture metrics from the Archimetrics Maven plugin. The package metrics of Robert C. Martin (coupling,
+     * instability, abstractness, and the distance from the main sequence) are reported for packages, and coupling is
+     * also reported for classes. The overall value of the package and class metrics is the mean of the values of the
+     * classes (or the packages, if no class provides a value), since a sum of these values has no meaning. The cyclic
+     * dependencies of the classes (the dependencies of a class that are part of a dependency cycle) are summed up.
+     */
+    AFFERENT_COUPLING(
+            "Afferent Coupling",
+            "Ca",
+            Computation.MEAN,
+            MetricTendency.SMALLER_IS_BETTER,
+            MetricValueType.CLASS_METRIC,
+            new IntegerFormatter()),
+    EFFERENT_COUPLING(
+            "Efferent Coupling",
+            "Ce",
+            Computation.MEAN,
+            MetricTendency.SMALLER_IS_BETTER,
+            MetricValueType.CLASS_METRIC,
+            new IntegerFormatter()),
+    INSTABILITY(
+            "Instability",
+            "Instability",
+            Computation.MEAN,
+            MetricTendency.SMALLER_IS_BETTER,
+            MetricValueType.METRIC,
+            new PercentageFormatter()),
+    ABSTRACTNESS(
+            "Abstractness",
+            "Abstractness",
+            Computation.MEAN,
+            MetricTendency.SMALLER_IS_BETTER,
+            MetricValueType.METRIC,
+            new PercentageFormatter()),
+    DISTANCE_FROM_MAIN_SEQUENCE(
+            "Distance from the Main Sequence",
+            "Distance",
+            Computation.MEAN,
+            MetricTendency.SMALLER_IS_BETTER,
+            MetricValueType.METRIC,
+            new PercentageFormatter()),
+    CYCLIC_DEPENDENCIES(
+            "Cyclic Dependencies",
+            "Cyclic Deps",
+            Computation.SUM,
+            MetricTendency.SMALLER_IS_BETTER,
+            MetricValueType.CLASS_METRIC,
+            new IntegerFormatter()),
+    USED_DEPENDENCIES(
+            "Used Dependencies",
+            "Used Deps",
+            Computation.MEAN,
+            MetricTendency.SMALLER_IS_BETTER,
+            MetricValueType.CLASS_METRIC,
             new IntegerFormatter());
 
     /**

@@ -28,6 +28,8 @@ class MetricTest {
         assertThat(Metric.TEST_SUCCESS_RATE.getUnit()).isEqualTo(MetricUnit.RATE);
         assertThat(Metric.LOC.getUnit()).isEqualTo(MetricUnit.COUNT);
         assertThat(Metric.CYCLOMATIC_COMPLEXITY.getUnit()).isEqualTo(MetricUnit.COUNT);
+        assertThat(Metric.INSTABILITY).hasUnit(MetricUnit.PERCENTAGE);
+        assertThat(Metric.AFFERENT_COUPLING).hasUnit(MetricUnit.COUNT);
     }
 
     @EnumSource(Metric.class)

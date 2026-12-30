@@ -1,0 +1,221 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<metrics version="0.1.0-SNAPSHOT" timestamp="2026-12-21T07:30:20.060" source="archimetrics" projectName="bookshop-orders">
+  <metric name="DIRECT_DEPENDENCIES" value="1"/>
+  <metric name="TRANSITIVE_DEPENDENCIES" value="0"/>
+  <package name="demo.bookshop.orders">
+    <metric name="ABSTRACTNESS" value="0.0"/>
+    <metric name="AFFERENT_COUPLING" value="6"/>
+    <metric name="DISTANCE_FROM_MAIN_SEQUENCE" value="0.8571"/>
+    <metric name="EFFERENT_COUPLING" value="1"/>
+    <metric name="INSTABILITY" value="0.1429"/>
+    <file name="/var/jenkins_home/workspace/bookshop/orders/src/main/java/demo/bookshop/orders/Customer.java">
+      <class name="Customer">
+        <metric name="AFFERENT_COUPLING" value="4"/>
+        <metric name="CYCLIC_DEPENDENCIES" value="1"/>
+        <metric name="EFFERENT_COUPLING" value="1"/>
+        <metric name="LOC" value="29"/>
+        <metric name="NCSS" value="16"/>
+        <metric name="USED_DEPENDENCIES" value="0"/>
+        <method name="Customer" beginline="13">
+          <metric name="COGNITIVE_COMPLEXITY" value="0"/>
+          <metric name="CYCLOMATIC_COMPLEXITY" value="1"/>
+          <metric name="LOC" value="3"/>
+          <metric name="NCSS" value="2"/>
+        </method>
+        <method name="name" beginline="17">
+          <metric name="COGNITIVE_COMPLEXITY" value="0"/>
+          <metric name="CYCLOMATIC_COMPLEXITY" value="1"/>
+          <metric name="LOC" value="3"/>
+          <metric name="NCSS" value="2"/>
+        </method>
+        <method name="startOrder" beginline="21">
+          <metric name="COGNITIVE_COMPLEXITY" value="0"/>
+          <metric name="CYCLOMATIC_COMPLEXITY" value="1"/>
+          <metric name="LOC" value="5"/>
+          <metric name="NCSS" value="4"/>
+        </method>
+        <method name="orders" beginline="27">
+          <metric name="COGNITIVE_COMPLEXITY" value="0"/>
+          <metric name="CYCLOMATIC_COMPLEXITY" value="1"/>
+          <metric name="LOC" value="3"/>
+          <metric name="NCSS" value="2"/>
+        </method>
+        <method name="isLoyal" beginline="31">
+          <metric name="COGNITIVE_COMPLEXITY" value="0"/>
+          <metric name="CYCLOMATIC_COMPLEXITY" value="1"/>
+          <metric name="LOC" value="3"/>
+          <metric name="NCSS" value="2"/>
+        </method>
+      </class>
+    </file>
+    <file name="/var/jenkins_home/workspace/bookshop/orders/src/main/java/demo/bookshop/orders/Order.java">
+      <class name="Order">
+        <metric name="AFFERENT_COUPLING" value="7"/>
+        <metric name="CYCLIC_DEPENDENCIES" value="2"/>
+        <metric name="EFFERENT_COUPLING" value="3"/>
+        <metric name="LOC" value="30"/>
+        <metric name="NCSS" value="17"/>
+        <metric name="USED_DEPENDENCIES" value="1"/>
+        <method name="Order" beginline="12">
+          <metric name="COGNITIVE_COMPLEXITY" value="0"/>
+          <metric name="CYCLOMATIC_COMPLEXITY" value="1"/>
+          <metric name="LOC" value="3"/>
+          <metric name="NCSS" value="2"/>
+        </method>
+        <method name="customer" beginline="16">
+          <metric name="COGNITIVE_COMPLEXITY" value="0"/>
+          <metric name="CYCLOMATIC_COMPLEXITY" value="1"/>
+          <metric name="LOC" value="3"/>
+          <metric name="NCSS" value="2"/>
+        </method>
+        <method name="add" beginline="20">
+          <metric name="COGNITIVE_COMPLEXITY" value="0"/>
+          <metric name="CYCLOMATIC_COMPLEXITY" value="1"/>
+          <metric name="LOC" value="4"/>
+          <metric name="NCSS" value="3"/>
+        </method>
+        <method name="lines" beginline="25">
+          <metric name="COGNITIVE_COMPLEXITY" value="0"/>
+          <metric name="CYCLOMATIC_COMPLEXITY" value="1"/>
+          <metric name="LOC" value="3"/>
+          <metric name="NCSS" value="2"/>
+        </method>
+        <method name="numberOfBooks" beginline="29">
+          <metric name="COGNITIVE_COMPLEXITY" value="1"/>
+          <metric name="CYCLOMATIC_COMPLEXITY" value="2"/>
+          <metric name="LOC" value="7"/>
+          <metric name="NCSS" value="5"/>
+        </method>
+      </class>
+    </file>
+    <file name="/var/jenkins_home/workspace/bookshop/orders/src/main/java/demo/bookshop/orders/OrderLine.java">
+      <class name="OrderLine">
+        <metric name="AFFERENT_COUPLING" value="5"/>
+        <metric name="CYCLIC_DEPENDENCIES" value="1"/>
+        <metric name="EFFERENT_COUPLING" value="2"/>
+        <metric name="LOC" value="32"/>
+        <metric name="NCSS" value="18"/>
+        <metric name="USED_DEPENDENCIES" value="1"/>
+        <method name="OrderLine" beginline="11">
+          <metric name="COGNITIVE_COMPLEXITY" value="1"/>
+          <metric name="CYCLOMATIC_COMPLEXITY" value="3"/>
+          <metric name="LOC" value="8"/>
+          <metric name="NCSS" value="6"/>
+        </method>
+        <method name="order" beginline="20">
+          <metric name="COGNITIVE_COMPLEXITY" value="0"/>
+          <metric name="CYCLOMATIC_COMPLEXITY" value="1"/>
+          <metric name="LOC" value="3"/>
+          <metric name="NCSS" value="2"/>
+        </method>
+        <method name="book" beginline="24">
+          <metric name="COGNITIVE_COMPLEXITY" value="0"/>
+          <metric name="CYCLOMATIC_COMPLEXITY" value="1"/>
+          <metric name="LOC" value="3"/>
+          <metric name="NCSS" value="2"/>
+        </method>
+        <method name="quantity" beginline="28">
+          <metric name="COGNITIVE_COMPLEXITY" value="0"/>
+          <metric name="CYCLOMATIC_COMPLEXITY" value="1"/>
+          <metric name="LOC" value="3"/>
+          <metric name="NCSS" value="2"/>
+        </method>
+        <method name="position" beginline="33">
+          <metric name="COGNITIVE_COMPLEXITY" value="0"/>
+          <metric name="CYCLOMATIC_COMPLEXITY" value="1"/>
+          <metric name="LOC" value="4"/>
+          <metric name="NCSS" value="2"/>
+        </method>
+      </class>
+    </file>
+  </package>
+  <package name="demo.bookshop.orders.pricing">
+    <metric name="ABSTRACTNESS" value="0.25"/>
+    <metric name="AFFERENT_COUPLING" value="2"/>
+    <metric name="DISTANCE_FROM_MAIN_SEQUENCE" value="0.05"/>
+    <metric name="EFFERENT_COUPLING" value="8"/>
+    <metric name="INSTABILITY" value="0.8"/>
+    <file name="/var/jenkins_home/workspace/bookshop/orders/src/main/java/demo/bookshop/orders/pricing/DiscountPolicy.java">
+      <class name="DiscountPolicy">
+        <metric name="AFFERENT_COUPLING" value="3"/>
+        <metric name="CYCLIC_DEPENDENCIES" value="0"/>
+        <metric name="EFFERENT_COUPLING" value="2"/>
+        <metric name="LOC" value="5"/>
+        <metric name="NCSS" value="2"/>
+        <metric name="USED_DEPENDENCIES" value="0"/>
+        <method name="percentFor" beginline="9">
+          <metric name="COGNITIVE_COMPLEXITY" value="0"/>
+          <metric name="CYCLOMATIC_COMPLEXITY" value="1"/>
+          <metric name="LOC" value="2"/>
+          <metric name="NCSS" value="1"/>
+        </method>
+      </class>
+    </file>
+    <file name="/var/jenkins_home/workspace/bookshop/orders/src/main/java/demo/bookshop/orders/pricing/GenreDiscount.java">
+      <class name="GenreDiscount">
+        <metric name="AFFERENT_COUPLING" value="1"/>
+        <metric name="CYCLIC_DEPENDENCIES" value="0"/>
+        <metric name="EFFERENT_COUPLING" value="5"/>
+        <metric name="LOC" value="15"/>
+        <metric name="NCSS" value="8"/>
+        <metric name="USED_DEPENDENCIES" value="1"/>
+        <method name="GenreDiscount" beginline="12">
+          <metric name="COGNITIVE_COMPLEXITY" value="0"/>
+          <metric name="CYCLOMATIC_COMPLEXITY" value="1"/>
+          <metric name="LOC" value="4"/>
+          <metric name="NCSS" value="3"/>
+        </method>
+        <method name="percentFor" beginline="18">
+          <metric name="COGNITIVE_COMPLEXITY" value="1"/>
+          <metric name="CYCLOMATIC_COMPLEXITY" value="2"/>
+          <metric name="LOC" value="4"/>
+          <metric name="NCSS" value="2"/>
+        </method>
+      </class>
+    </file>
+    <file name="/var/jenkins_home/workspace/bookshop/orders/src/main/java/demo/bookshop/orders/pricing/LoyaltyDiscount.java">
+      <class name="LoyaltyDiscount">
+        <metric name="AFFERENT_COUPLING" value="1"/>
+        <metric name="CYCLIC_DEPENDENCIES" value="0"/>
+        <metric name="EFFERENT_COUPLING" value="4"/>
+        <metric name="LOC" value="8"/>
+        <metric name="NCSS" value="4"/>
+        <metric name="USED_DEPENDENCIES" value="0"/>
+        <method name="percentFor" beginline="10">
+          <metric name="COGNITIVE_COMPLEXITY" value="1"/>
+          <metric name="CYCLOMATIC_COMPLEXITY" value="2"/>
+          <metric name="LOC" value="4"/>
+          <metric name="NCSS" value="2"/>
+        </method>
+      </class>
+    </file>
+    <file name="/var/jenkins_home/workspace/bookshop/orders/src/main/java/demo/bookshop/orders/pricing/PriceCalculator.java">
+      <class name="PriceCalculator">
+        <metric name="AFFERENT_COUPLING" value="2"/>
+        <metric name="CYCLIC_DEPENDENCIES" value="0"/>
+        <metric name="EFFERENT_COUPLING" value="8"/>
+        <metric name="LOC" value="49"/>
+        <metric name="NCSS" value="33"/>
+        <metric name="USED_DEPENDENCIES" value="1"/>
+        <method name="PriceCalculator" beginline="16">
+          <metric name="COGNITIVE_COMPLEXITY" value="0"/>
+          <metric name="CYCLOMATIC_COMPLEXITY" value="1"/>
+          <metric name="LOC" value="4"/>
+          <metric name="NCSS" value="3"/>
+        </method>
+        <method name="total" beginline="21">
+          <metric name="COGNITIVE_COMPLEXITY" value="1"/>
+          <metric name="CYCLOMATIC_COMPLEXITY" value="2"/>
+          <metric name="LOC" value="7"/>
+          <metric name="NCSS" value="5"/>
+        </method>
+        <method name="priceOf" beginline="33">
+          <metric name="COGNITIVE_COMPLEXITY" value="14"/>
+          <metric name="CYCLOMATIC_COMPLEXITY" value="11"/>
+          <metric name="LOC" value="29"/>
+          <metric name="NCSS" value="21"/>
+        </method>
+      </class>
+    </file>
+  </package>
+</metrics>
