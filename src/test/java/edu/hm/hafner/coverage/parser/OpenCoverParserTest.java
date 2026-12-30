@@ -260,11 +260,11 @@ class OpenCoverParserTest extends AbstractParserTest {
                         Coverage.valueOf(MODULE, "2/2"),
                         Coverage.valueOf(PACKAGE, "1/1"),
                         Coverage.valueOf(METHOD, "207/207"),
-                        Coverage.valueOf(LINE, "1401/1419"),
+                        Coverage.valueOf(LINE, "1355/1373"),
                         Coverage.valueOf(BRANCH, "769/883"),
                         Coverage.valueOf(INSTRUCTION, "1577/1613"),
                         new Value(CYCLOMATIC_COMPLEXITY, 570),
-                        new Value(LOC, 1419));
+                        new Value(LOC, 1373));
     }
 
     @Test
@@ -360,6 +360,61 @@ class OpenCoverParserTest extends AbstractParserTest {
 
         assertThat(file).hasCoveredLines(10, 11);
         assertThat(file.getAll(METHOD)).hasSize(2);
+    }
+
+    @Test
+    @Issue("https://github.com/jenkinsci/coverage-model/issues/421")
+    void shouldCountSharedLinesOnceInFile() {
+        var file = readReport("opencover-shared-lines.xml").findFile("Foo.cs").orElseThrow();
+        assertThat(file.getValue(LINE)).contains(Coverage.valueOf(LINE, "4/4"));
+        assertThat(file.getAll(METHOD)).hasSize(2);
+    }
+
+    @Test
+    void shouldAggregateClassValuesFromMergedOpenCoverMethods() {
+        var first = parseMergeReport(Map.of("a", true, "b", false));
+        var second = parseMergeReport(Map.of("a", false, "b", true));
+        var merged = first.merge(second);
+
+        assertThat(merged.getAll(CLASS))
+                .singleElement()
+                .satisfies(node -> assertThat(node.getValue(LINE)).contains(Coverage.valueOf(LINE, "4/4")));
+        assertThat(merged.getAll(FILE))
+                .singleElement()
+                .satisfies(node -> assertThat(node.getValue(LINE)).contains(Coverage.valueOf(LINE, "4/4")));
+    }
+
+    @Test
+    void shouldAggregateClassValuesFromDisjointOpenCoverReports() {
+        var first = parseMergeReport(Map.of("a", true));
+        var second = parseMergeReport(Map.of("b", true));
+        var merged = first.merge(second);
+
+        assertThat(merged.getAll(CLASS))
+                .singleElement()
+                .satisfies(node -> assertThat(node.getValue(LINE)).contains(Coverage.valueOf(LINE, "4/4")));
+        assertThat(merged.getAll(FILE))
+                .singleElement()
+                .satisfies(node -> assertThat(node.getValue(LINE)).contains(Coverage.valueOf(LINE, "4/4")));
+    }
+
+    private ModuleNode parseMergeReport(final Map<String, Boolean> methods) {
+        var entries = new StringBuilder();
+        for (var method : methods.entrySet()) {
+            var name = method.getKey();
+            boolean visited = method.getValue();
+            int line = name.equals("a") ? 1 : 3;
+            entries.append(("<Method cyclomaticComplexity=\"1\"><Name>Example::%s()</Name><FileRef uid=\"1\"/>%n"
+                            + "<SequencePoints><SequencePoint sl=\"%d\" vc=\"%d\"/><SequencePoint sl=\"%d\" vc=\"%d\"/></SequencePoints>%n"
+                            + "</Method>%n")
+                    .formatted(name, line, visited ? 1 : 0, line + 1, visited ? 1 : 0));
+        }
+        var report = "<CoverageSession><Modules><Module><ModuleName>Example</ModuleName>%n"
+                + "<Files><File uid=\"1\" fullPath=\"Example.cs\"/></Files><Classes><Class>%n"
+                + "<FullName>Example</FullName><Methods>%s</Methods></Class></Classes>%n"
+                + "</Module></Modules></CoverageSession>%n";
+        report = report.formatted(entries);
+        return new OpenCoverParser().parse(new StringReader(report), "example.xml", getLog());
     }
 
     @Test

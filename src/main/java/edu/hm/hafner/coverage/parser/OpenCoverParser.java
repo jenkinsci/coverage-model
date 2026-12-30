@@ -359,6 +359,7 @@ public class OpenCoverParser extends CoverageParser {
         }
 
         void createLineCounters() {
+            addLineValue(file, lines);
             for (var point : branchPoints) {
                 var line = lines.get(point.getLineNumber());
                 if (line != null) {
@@ -366,6 +367,20 @@ public class OpenCoverParser extends CoverageParser {
                 }
             }
             lines.forEach(this::addLineAndBranchCounters);
+        }
+
+        private void addLineValue(final FileNode node, final Map<Integer, LineCoverage> coveredLines) {
+            if (coveredLines.isEmpty()) {
+                return;
+            }
+            int covered = (int) coveredLines.values().stream()
+                    .filter(LineCoverage::isExecuted)
+                    .count();
+            node.addValue(new CoverageBuilder()
+                    .withMetric(Metric.LINE)
+                    .withCovered(covered)
+                    .withMissed(coveredLines.size() - covered)
+                    .build());
         }
 
         private void addLineAndBranchCounters(final int lineNumber, final LineCoverage line) {
