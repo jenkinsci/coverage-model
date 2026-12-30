@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<!DOCTYPE report PUBLIC "-//JACOCO//DTD Report 1.1//EN" "report.dtd">
+<report name="Different Counters">
+  <package name="edu/hm">
+    <class name="edu/hm/Foo" sourcefilename="Foo.java">
+      <method name="run" desc="()V" line="3">
+        <counter type="INSTRUCTION" missed="1" covered="4"/>
+        <counter type="COMPLEXITY" missed="0" covered="2"/>
+      </method>
+      <counter type="INSTRUCTION" missed="1" covered="4"/>
+      <counter type="COMPLEXITY" missed="0" covered="2"/>
+    </class>
+    <sourcefile name="Foo.java">
+      <counter type="INSTRUCTION" missed="1" covered="4"/>
+      <counter type="COMPLEXITY" missed="0" covered="2"/>
+    </sourcefile>
+    <counter type="INSTRUCTION" missed="100" covered="200"/>
+    <counter type="COMPLEXITY" missed="100" covered="200"/>
+  </package>
+  <counter type="INSTRUCTION" missed="300" covered="400"/>
+  <counter type="COMPLEXITY" missed="300" covered="400"/>
+</report>

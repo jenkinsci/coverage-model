@@ -125,8 +125,6 @@ public class JacocoParser extends CoverageParser {
                     var subModule = new ModuleNode(getValueOf(startElement, NAME));
                     readModule(reader, subModule, fileName);
                     module.addChild(subModule);
-                } else if (COUNTER.equals(startElement.getName())) {
-                    readValueCounter(module, startElement);
                 }
             } else if (event.isEndElement()) {
                 var endElement = event.asEndElement();
@@ -157,8 +155,6 @@ public class JacocoParser extends CoverageParser {
                     readClass(reader, packageNode, packageName, nextElement, fileName);
                 } else if (SOURCE_FILE.equals(nextElement.getName())) {
                     readSourceFile(reader, packageNode, packageName, nextElement, fileName);
-                } else if (COUNTER.equals(startElement.getName())) {
-                    readValueCounter(packageNode, startElement);
                 }
             } else if (event.isEndElement()) {
                 var endElement = event.asEndElement();
@@ -309,9 +305,7 @@ public class JacocoParser extends CoverageParser {
             var covered = getIntegerValueOf(startElement, COVERED);
             var missed = getIntegerValueOf(startElement, MISSED);
 
-            if (!node.isAggregation()) {
-                node.addValue(createValue(currentType, covered, missed));
-            }
+            node.addValue(createValue(currentType, covered, missed));
         }
     }
 
