@@ -13,11 +13,54 @@ import edu.hm.hafner.coverage.PackageNode;
 import edu.hm.hafner.coverage.TestCase;
 import edu.hm.hafner.coverage.TestCase.TestResult;
 import edu.hm.hafner.coverage.Value;
+import java.io.StringReader;
 import java.util.Collection;
 import java.util.NoSuchElementException;
 import org.junit.jupiter.api.Test;
 
 class NunitParserTest extends AbstractParserTest {
+    @Test
+    void shouldRestoreOuterSuiteNameAfterNestedTestSuite() {
+        var xml = """
+                <test-results>
+                  <test-suite type="TestFixture" name="Calc">
+                    <results>
+                      <test-suite type="ParameterizedTest" name="Add">
+                        <results>
+                          <test-case name="Calc.Add(1,2)" executed="True" result="Success" />
+                        </results>
+                      </test-suite>
+                      <test-case name="Calc.Divide" executed="True" result="Failure" />
+                    </results>
+                  </test-suite>
+                </test-results>
+                """;
+        var tree = new NunitParser().parse(new StringReader(xml), "nunit2-nested.xml", getLog());
+        var classes =
+                tree.getAll(Metric.CLASS).stream().map(ClassNode.class::cast).toList();
+        assertThat(classes).hasSize(2);
+
+        var calc = classes.stream()
+                .filter(c -> "Calc".equals(c.getName()))
+                .findFirst()
+                .orElseThrow();
+        var add = classes.stream()
+                .filter(c -> "Add".equals(c.getName()))
+                .findFirst()
+                .orElseThrow();
+
+        assertThat(calc.getTestCases()).hasSize(1).first().satisfies(tc -> {
+            assertThat(tc.getTestName()).isEqualTo("Calc.Divide");
+            assertThat(tc.getClassName()).isEqualTo("Calc");
+            assertThat(tc.getResult()).isEqualTo(TestResult.FAILED);
+        });
+        assertThat(add.getTestCases()).hasSize(1).first().satisfies(tc -> {
+            assertThat(tc.getTestName()).isEqualTo("Calc.Add(1,2)");
+            assertThat(tc.getClassName()).isEqualTo("Add");
+            assertThat(tc.getResult()).isEqualTo(TestResult.PASSED);
+        });
+    }
+
     @Override
     CoverageParser createParser(final ProcessingMode processingMode) {
         return new NunitParser(processingMode);
