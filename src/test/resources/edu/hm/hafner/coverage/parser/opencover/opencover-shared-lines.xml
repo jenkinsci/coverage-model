@@ -34,7 +34,7 @@
                 <SequencePoint sl="12" vc="1"/>
               </SequencePoints>
             </Method>
-            <Method cyclomaticComplexity="1">
+            <Method visited="false" cyclomaticComplexity="1">
               <Name>Foo::InitializeComponent()</Name>
               <FileRef uid="2"/>
               <SequencePoints>

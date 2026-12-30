@@ -63,7 +63,6 @@ public class OpenCoverParser extends CoverageParser {
     private static final QName SOURCE_LINE_NUMBER = new QName("sl");
     private static final QName SOURCE_LINE_HINT = new QName("vc");
     private static final QName MODULE_SKIPPED = new QName("skippedDueTo");
-    private static final QName METHOD_VISITED = new QName("visited");
     private static final QName UID = new QName("uid");
     private static final QName FULL_PATH = new QName("fullPath");
     private static final QName METHOD_INSTRUCTION_COVERED = new QName("visitedSequencePoints");
@@ -186,7 +185,6 @@ public class OpenCoverParser extends CoverageParser {
         }
     }
 
-    @SuppressWarnings("PMD.CognitiveComplexity")
     private CoverageClassHolder readClass(final XMLEventReader reader) throws XMLStreamException {
         var className = StringUtils.EMPTY;
         List<CoverageMethod> methods = new ArrayList<>();
@@ -197,9 +195,7 @@ public class OpenCoverParser extends CoverageParser {
                 if (CLASS_NAME.equals(nextElement.getName())) {
                     className = reader.getElementText();
                 }
-                // Only add visited methods
-                var visited = nextElement.getAttributeByName(METHOD_VISITED);
-                if (METHOD.equals(nextElement.getName()) && (visited == null || "true".equals(visited.getValue()))) {
+                if (METHOD.equals(nextElement.getName())) {
                     methods.add(readMethod(reader, nextElement));
                 }
             } else if (event.isEndElement()) {
