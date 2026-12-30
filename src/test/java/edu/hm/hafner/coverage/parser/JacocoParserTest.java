@@ -545,6 +545,22 @@ class JacocoParserTest extends AbstractParserTest {
     }
 
     @Test
+    @Issue("https://github.com/jenkinsci/coverage-model/issues/436")
+    void shouldIgnoreCountersOfModulesAndPackages() {
+        var report = readReport("different-counters.xml");
+
+        assertThat(report.getValues()).isEmpty();
+        assertThat(getCoverage(report, INSTRUCTION)).hasCovered(4).hasMissed(1);
+        assertThat(report.getValue(CYCLOMATIC_COMPLEXITY)).contains(new Value(CYCLOMATIC_COMPLEXITY, 2));
+
+        assertThat(report.getAll(PACKAGE)).singleElement().satisfies(packageNode -> {
+            assertThat(packageNode.getValues()).isEmpty();
+            assertThat(getCoverage(packageNode, INSTRUCTION)).hasCovered(4).hasMissed(1);
+            assertThat(packageNode.getValue(CYCLOMATIC_COMPLEXITY)).contains(new Value(CYCLOMATIC_COMPLEXITY, 2));
+        });
+    }
+
+    @Test
     void shouldFailWhenParsingInvalidFiles() {
         assertThatExceptionOfType(ParsingException.class).isThrownBy(() -> readReport("/design.puml"));
     }
