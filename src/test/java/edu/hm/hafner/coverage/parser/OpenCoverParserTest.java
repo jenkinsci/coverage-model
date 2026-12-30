@@ -404,18 +404,16 @@ class OpenCoverParserTest extends AbstractParserTest {
             var name = method.getKey();
             boolean visited = method.getValue();
             int line = name.equals("a") ? 1 : 3;
-            entries.append("""
-                    <Method cyclomaticComplexity="1"><Name>Example::%s()</Name><FileRef uid="1"/>
-                    <SequencePoints><SequencePoint sl="%d" vc="%d"/><SequencePoint sl="%d" vc="%d"/></SequencePoints>
-                    </Method>
-                    """.formatted(name, line, visited ? 1 : 0, line + 1, visited ? 1 : 0));
+            entries.append(("<Method cyclomaticComplexity=\"1\"><Name>Example::%s()</Name><FileRef uid=\"1\"/>%n"
+                            + "<SequencePoints><SequencePoint sl=\"%d\" vc=\"%d\"/><SequencePoint sl=\"%d\" vc=\"%d\"/></SequencePoints>%n"
+                            + "</Method>%n")
+                    .formatted(name, line, visited ? 1 : 0, line + 1, visited ? 1 : 0));
         }
-        var report = """
-                <CoverageSession><Modules><Module><ModuleName>Example</ModuleName>
-                <Files><File uid="1" fullPath="Example.cs"/></Files><Classes><Class>
-                <FullName>Example</FullName><Methods>%s</Methods></Class></Classes>
-                </Module></Modules></CoverageSession>
-                """.formatted(entries);
+        var report = "<CoverageSession><Modules><Module><ModuleName>Example</ModuleName>%n"
+                + "<Files><File uid=\"1\" fullPath=\"Example.cs\"/></Files><Classes><Class>%n"
+                + "<FullName>Example</FullName><Methods>%s</Methods></Class></Classes>%n"
+                + "</Module></Modules></CoverageSession>%n";
+        report = report.formatted(entries);
         return new OpenCoverParser().parse(new StringReader(report), "example.xml", getLog());
     }
 
