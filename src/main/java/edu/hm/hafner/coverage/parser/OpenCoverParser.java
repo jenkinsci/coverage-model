@@ -6,7 +6,6 @@ import edu.hm.hafner.coverage.CoverageParser;
 import edu.hm.hafner.coverage.FileNode;
 import edu.hm.hafner.coverage.Metric;
 import edu.hm.hafner.coverage.ModuleNode;
-import edu.hm.hafner.coverage.Node;
 import edu.hm.hafner.coverage.Value;
 import edu.hm.hafner.util.FilteredLog;
 import edu.hm.hafner.util.PathUtil;
@@ -314,7 +313,6 @@ public class OpenCoverParser extends CoverageParser {
         private final Map<Integer, LineCoverage> lines = new LinkedHashMap<>();
         private final List<CoverageHint> branchPoints = new ArrayList<>();
         private final Map<String, Set<String>> fullNames = new HashMap<>();
-        private final Map<ClassNode, Map<Integer, LineCoverage>> classLines = new java.util.IdentityHashMap<>();
 
         FileCoverage(final FileNode file) {
             this.file = file;
@@ -345,13 +343,8 @@ public class OpenCoverParser extends CoverageParser {
                         .computeIfAbsent(point.getLineNumber(), line -> new LineCoverage())
                         .addSequencePoint(point.isVisited());
             }
-            methodLines.forEach((number, coverage) -> {
-                lines.computeIfAbsent(number, line -> new LineCoverage()).addSequencePoint(coverage.isExecuted());
-                classLines
-                        .computeIfAbsent(classNode, node -> new HashMap<>())
-                        .computeIfAbsent(number, line -> new LineCoverage())
-                        .addSequencePoint(coverage.isExecuted());
-            });
+            methodLines.forEach((number, coverage) ->
+                    lines.computeIfAbsent(number, line -> new LineCoverage()).addSequencePoint(coverage.isExecuted()));
             int coveredLines = (int) methodLines.values().stream()
                     .filter(LineCoverage::isExecuted)
                     .count();
@@ -367,7 +360,6 @@ public class OpenCoverParser extends CoverageParser {
 
         void createLineCounters() {
             addLineValue(file, lines);
-            classLines.forEach(this::addLineValue);
             for (var point : branchPoints) {
                 var line = lines.get(point.getLineNumber());
                 if (line != null) {
@@ -377,7 +369,7 @@ public class OpenCoverParser extends CoverageParser {
             lines.forEach(this::addLineAndBranchCounters);
         }
 
-        private void addLineValue(final Node node, final Map<Integer, LineCoverage> coveredLines) {
+        private void addLineValue(final FileNode node, final Map<Integer, LineCoverage> coveredLines) {
             if (coveredLines.isEmpty()) {
                 return;
             }
