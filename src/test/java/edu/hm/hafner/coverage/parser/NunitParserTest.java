@@ -15,7 +15,9 @@ import edu.hm.hafner.coverage.TestCase.TestResult;
 import edu.hm.hafner.coverage.Value;
 import java.io.StringReader;
 import java.util.Collection;
+import java.util.Map;
 import java.util.NoSuchElementException;
+import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
 
 class NunitParserTest extends AbstractParserTest {
@@ -33,6 +35,32 @@ class NunitParserTest extends AbstractParserTest {
         var tests = ((ClassNode) tree.getAll(Metric.CLASS).getFirst()).getTestCases();
         assertThat(tests.stream().map(TestCase::getResult).toList())
                 .containsExactlyInAnyOrder(TestResult.PASSED, TestResult.FAILED, TestResult.FAILED, TestResult.SKIPPED);
+    }
+
+    @Test
+    void shouldAssignNunit2TestsToOuterSuiteAfterNestedSuite() {
+        var xml = """
+                <test-results>
+                  <test-suite type="TestFixture" name="Calc">
+                    <results>
+                      <test-suite type="ParameterizedTest" name="Add">
+                        <results>
+                          <test-case name="Calc.Add(1,2)" executed="True" result="Success" />
+                        </results>
+                      </test-suite>
+                      <test-case name="Calc.Divide" executed="True" result="Failure" />
+                    </results>
+                  </test-suite>
+                </test-results>
+                """;
+        var tree = new NunitParser().parse(new StringReader(xml), "nunit2.xml", getLog());
+
+        var classNamesByTest = tree.getAll(Metric.CLASS).stream()
+                .map(ClassNode.class::cast)
+                .map(ClassNode::getTestCases)
+                .flatMap(Collection::stream)
+                .collect(Collectors.toMap(TestCase::getTestName, TestCase::getClassName));
+        assertThat(classNamesByTest).containsOnly(Map.entry("Calc.Add(1,2)", "Add"), Map.entry("Calc.Divide", "Calc"));
     }
 
     @Override
