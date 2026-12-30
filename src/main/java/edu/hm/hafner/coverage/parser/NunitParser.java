@@ -31,6 +31,7 @@ public class NunitParser extends AbstractTestParser {
     private static final String SUCCESS = "Success";
     private static final String FAILURE_RESULT = "Failure";
     private static final String ERROR = "Error";
+    private static final String NOT_RUNNABLE = "NotRunnable";
 
     /** Creates a new instance of {@link NunitParser}. */
     public NunitParser() {
@@ -84,7 +85,7 @@ public class NunitParser extends AbstractTestParser {
             case PASSED, SUCCESS:
                 builder.withStatus(TestCase.TestResult.PASSED);
                 break;
-            case FAILED, FAILURE_RESULT, ERROR:
+            case FAILED, FAILURE_RESULT, ERROR, NOT_RUNNABLE:
                 builder.withStatus(TestCase.TestResult.FAILED);
                 break;
             case SKIPPED:

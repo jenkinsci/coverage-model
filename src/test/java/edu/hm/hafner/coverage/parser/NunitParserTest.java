@@ -27,12 +27,14 @@ class NunitParserTest extends AbstractParserTest {
                   <test-case name="fails" executed="True" result="Failure" />
                   <test-case name="errors" executed="True" result="Error" />
                   <test-case name="ignored" executed="False" result="Ignored" />
+                  <test-case name="broken" executed="False" result="NotRunnable" />
                 </results></test-suite></test-results>
                 """;
         var tree = new NunitParser().parse(new StringReader(xml), "nunit2.xml", getLog());
         var tests = ((ClassNode) tree.getAll(Metric.CLASS).getFirst()).getTestCases();
         assertThat(tests.stream().map(TestCase::getResult).toList())
-                .containsExactlyInAnyOrder(TestResult.PASSED, TestResult.FAILED, TestResult.FAILED, TestResult.SKIPPED);
+                .containsExactlyInAnyOrder(
+                        TestResult.PASSED, TestResult.FAILED, TestResult.FAILED, TestResult.SKIPPED, TestResult.FAILED);
     }
 
     @Override
@@ -71,8 +73,8 @@ class NunitParserTest extends AbstractParserTest {
                 .map(TestCase::getResult)
                 .toList();
         assertThat(results).filteredOn(TestResult.PASSED::equals).hasSize(18);
-        assertThat(results).filteredOn(TestResult.FAILED::equals).hasSize(2);
-        assertThat(results).filteredOn(TestResult.SKIPPED::equals).hasSize(8);
+        assertThat(results).filteredOn(TestResult.FAILED::equals).hasSize(5);
+        assertThat(results).filteredOn(TestResult.SKIPPED::equals).hasSize(5);
     }
 
     @Test
