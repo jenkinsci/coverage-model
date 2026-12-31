@@ -35,6 +35,21 @@ class NunitParserTest extends AbstractParserTest {
                 .containsExactlyInAnyOrder(TestResult.PASSED, TestResult.FAILED, TestResult.FAILED, TestResult.SKIPPED);
     }
 
+    @Test
+    void shouldReadLegacyNunitStatusesWithoutResult() {
+        var xml = """
+                <test-results><test-suite name="Fixture"><results>
+                  <test-case name="passes" executed="True" success="True" />
+                  <test-case name="fails" executed="True" success="False" />
+                  <test-case name="ignored" executed="False" />
+                </results></test-suite></test-results>
+                """;
+        var tree = new NunitParser().parse(new StringReader(xml), "nunit-legacy.xml", getLog());
+        var tests = ((ClassNode) tree.getAll(Metric.CLASS).getFirst()).getTestCases();
+        assertThat(tests.stream().map(TestCase::getResult).toList())
+                .containsExactlyInAnyOrder(TestResult.PASSED, TestResult.FAILED, TestResult.SKIPPED);
+    }
+
     @Override
     CoverageParser createParser(final ProcessingMode processingMode) {
         return new NunitParser(processingMode);

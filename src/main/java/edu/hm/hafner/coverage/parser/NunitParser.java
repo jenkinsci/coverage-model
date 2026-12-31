@@ -25,6 +25,8 @@ public class NunitParser extends AbstractTestParser {
     private static final QName TEST_SUITE = new QName("test-suite");
     private static final QName TEST_CASE = new QName("test-case");
     private static final QName RESULT = new QName("result");
+    private static final QName EXECUTED = new QName("executed");
+    private static final QName SUCCESS_ATTRIBUTE = new QName("success");
     private static final String PASSED = "Passed";
     private static final String FAILED = "Failed";
     private static final String SKIPPED = "Skipped";
@@ -79,7 +81,7 @@ public class NunitParser extends AbstractTestParser {
     }
 
     private void readStatus(final StartElement testCaseElement, final TestCaseBuilder builder) {
-        var status = getValueOf(testCaseElement, RESULT);
+        var status = getOptionalValueOf(testCaseElement, RESULT).orElseGet(() -> readLegacyStatus(testCaseElement));
         switch (status) {
             case PASSED, SUCCESS:
                 builder.withStatus(TestCase.TestResult.PASSED);
@@ -92,6 +94,20 @@ public class NunitParser extends AbstractTestParser {
                 builder.withStatus(TestCase.TestResult.SKIPPED);
                 break;
         }
+    }
+
+    private String readLegacyStatus(final StartElement testCaseElement) {
+        var executed = getValueOf(testCaseElement, EXECUTED);
+        return switch (executed) {
+            case "False" -> SKIPPED;
+            case "True" ->
+                switch (getValueOf(testCaseElement, SUCCESS_ATTRIBUTE)) {
+                    case "True" -> SUCCESS;
+                    case "False" -> FAILURE_RESULT;
+                    default -> throw new IllegalArgumentException("Invalid NUnit success attribute");
+                };
+            default -> throw new IllegalArgumentException("Invalid NUnit executed attribute");
+        };
     }
 
     private boolean isFailure(final XMLEvent event) {
