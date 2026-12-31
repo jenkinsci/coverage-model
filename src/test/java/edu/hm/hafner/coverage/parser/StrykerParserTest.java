@@ -31,6 +31,16 @@ class StrykerParserTest extends AbstractParserTest {
     }
 
     @Test
+    void shouldKeepRootFilesInTheDefaultPackage() {
+        var report = new StrykerParser().parse(new java.io.StringReader("""
+                        {"files": {"index.js": {"mutants": []}}}
+                        """), "root.json", getLog());
+
+        assertThat(report.getAll(PACKAGE)).extracting(Node::getName).containsExactly("-");
+        assertThat(findFile(report, "index.js")).hasRelativePath("index.js");
+    }
+
+    @Test
     void shouldCreateParserWithDefaultConstructor() {
         assertThat(new StrykerParser()).isNotNull();
     }
