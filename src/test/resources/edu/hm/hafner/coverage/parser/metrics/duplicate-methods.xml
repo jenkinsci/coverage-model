@@ -1,0 +1,29 @@
+<metrics source="PMD">
+  <package name="shop">
+    <file name="src/main/java/shop/Shop.java">
+      <class name="Shop">
+        <metric name="LOC" value="24"/>
+        <metric name="NCSS" value="9"/>
+        <method name="run" beginline="14" endline="14" begincolumn="30" endcolumn="48">
+          <metric name="NCSS" value="2"/>
+          <metric name="CYCLOMATIC_COMPLEXITY" value="1"/>
+        </method>
+        <method name="run" beginline="14" endline="14" begincolumn="80" endcolumn="98">
+          <metric name="NCSS" value="7"/>
+          <metric name="COGNITIVE_COMPLEXITY" value="4"/>
+        </method>
+        <method name="run" beginline="18" endline="20" begincolumn="9" endcolumn="10">
+          <metric name="NCSS" value="3"/>
+        </method>
+        <method name="checkout" beginline="22" endline="25" begincolumn="9" endcolumn="10">
+          <metric name="NCSS" value="5"/>
+        </method>
+      </class>
+    </file>
+    <file name="src/main/java/shop/Cart.java">
+      <class name="Cart">
+        <metric name="LOC" value="17"/>
+      </class>
+    </file>
+  </package>
+</metrics>

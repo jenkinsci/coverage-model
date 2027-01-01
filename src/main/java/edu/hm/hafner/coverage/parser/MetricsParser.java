@@ -209,14 +209,21 @@ public class MetricsParser extends CoverageParser {
             final FilteredLog log)
             throws XMLStreamException {
         var methodNode = createMethod(startElement);
-        classNode.addChild(methodNode);
+        var isDuplicate = classNode.hasChild(methodNode.getMetric(), methodNode.getId()) && ignoreErrors();
+        if (isDuplicate) {
+            log.logError(
+                    "Found a duplicate method '%s' in '%s' for '%s': skipping duplicate method",
+                    methodNode.getId(), fileName, classNode.getName());
+        } else {
+            classNode.addChild(methodNode);
+        }
 
         while (reader.hasNext()) {
             var event = reader.nextEvent();
 
             if (event.isStartElement()) {
                 var nextElement = event.asStartElement();
-                if (METRIC.equals(nextElement.getName())) {
+                if (!isDuplicate && METRIC.equals(nextElement.getName())) {
                     readValueCounter(methodNode, nextElement, fileName, log);
                 }
             } else if (event.isEndElement()) {

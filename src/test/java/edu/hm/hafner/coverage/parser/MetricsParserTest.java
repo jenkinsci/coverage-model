@@ -284,4 +284,47 @@ class MetricsParserTest extends AbstractParserTest {
                 .withMessageContaining("Lines of Code: 24")
                 .withMessageContaining("ignoreErrors=true");
     }
+
+    @Test
+    @Issue("https://github.com/jenkinsci/coverage-model/issues/438")
+    void shouldIgnoreDuplicateMethods() {
+        var tree = readReport("duplicate-methods.xml", ProcessingMode.IGNORE_ERRORS);
+
+        assertThat(tree.getAll(CLASS)).extracting(Node::getName).containsExactlyInAnyOrder("shop.Shop", "shop.Cart");
+
+        assertThat(tree.findClass("shop.Cart"))
+                .hasValueSatisfying(cart -> assertThat(cart.getValues()).containsExactly(new Value(LOC, 17)));
+        assertThat(tree.findClass("shop.Shop")).hasValueSatisfying(shop -> {
+            assertThat(shop.getValues()).containsExactlyInAnyOrder(new Value(LOC, 24), new Value(NCSS, 9));
+            var methods = shop.getAllMethodNodes();
+            assertThat(methods).extracting(Node::getId).containsExactlyInAnyOrder("run#14", "run#18", "checkout#22");
+            assertThat(methods.stream().filter(m -> "run#14".equals(m.getId())).findFirst())
+                    .hasValueSatisfying(m -> assertThat(m.getValues())
+                            .containsExactlyInAnyOrder(new Value(NCSS, 2), new Value(CYCLOMATIC_COMPLEXITY, 1)));
+            assertThat(methods.stream().filter(m -> "run#18".equals(m.getId())).findFirst())
+                    .hasValueSatisfying(m -> assertThat(m.getValues()).containsExactly(new Value(NCSS, 3)));
+            assertThat(methods.stream()
+                            .filter(m -> "checkout#22".equals(m.getId()))
+                            .findFirst())
+                    .hasValueSatisfying(m -> assertThat(m.getValues()).containsExactly(new Value(NCSS, 5)));
+        });
+
+        assertThat(getLog().hasErrors()).isTrue();
+        assertThat(getLog().getErrorMessages())
+                .containsExactly(
+                        "Errors",
+                        "Found a duplicate method 'run#14' in 'duplicate-methods.xml' for 'shop.Shop': skipping duplicate method");
+    }
+
+    @Test
+    @Issue("https://github.com/jenkinsci/coverage-model/issues/438")
+    void shouldFailOnDuplicateMethodsInFailFastMode() {
+        assertThatExceptionOfType(ParsingException.class)
+                .isThrownBy(() -> readReport("duplicate-methods.xml", ProcessingMode.FAIL_FAST))
+                .withCauseInstanceOf(IllegalArgumentException.class)
+                .withMessageContaining("duplicate-methods.xml")
+                .withMessageContaining("shop.Shop")
+                .withMessageContaining("[METHOD] run <14>")
+                .withMessageContaining("ignoreErrors=true");
+    }
 }
