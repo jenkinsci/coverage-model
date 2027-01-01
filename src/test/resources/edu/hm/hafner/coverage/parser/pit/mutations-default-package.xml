@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mutations>
+  <mutation detected='true' status='KILLED' numberOfTestsRun='1'>
+    <sourceFile>Calculator.java</sourceFile>
+    <mutatedClass>Calculator</mutatedClass>
+    <mutatedMethod>add</mutatedMethod>
+    <methodDescription>(II)I</methodDescription>
+    <lineNumber>3</lineNumber>
+    <mutator>org.pitest.mutationtest.engine.gregor.mutators.MathMutator</mutator>
+    <killingTest>CalculatorTest.[engine:junit-jupiter]/[class:CalculatorTest]/[method:shouldAdd()]</killingTest>
+    <description>Replaced integer addition with subtraction</description>
+  </mutation>
+  <mutation detected='false' status='SURVIVED' numberOfTestsRun='1'>
+    <sourceFile>Calculator.java</sourceFile>
+    <mutatedClass>Calculator$Memory</mutatedClass>
+    <mutatedMethod>clear</mutatedMethod>
+    <methodDescription>()V</methodDescription>
+    <lineNumber>10</lineNumber>
+    <mutator>org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator</mutator>
+    <killingTest/>
+    <description>removed call to Calculator$Memory::reset</description>
+  </mutation>
+</mutations>
