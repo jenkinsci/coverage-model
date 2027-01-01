@@ -7,6 +7,7 @@ import edu.hm.hafner.util.FilteredLog;
 import edu.hm.hafner.util.SecureXmlParserFactory;
 import java.io.Reader;
 import java.io.Serial;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -61,17 +62,21 @@ abstract class AbstractTestParser extends CoverageParser {
 
     private List<TestCase> readTestCases(final XMLEventReader eventReader, final ModuleNode root, final String fileName)
             throws XMLStreamException {
-        var suiteName = EMPTY;
+        var suiteNames = new ArrayDeque<String>();
+        suiteNames.push(EMPTY);
         var tests = new ArrayList<TestCase>();
         while (eventReader.hasNext()) {
             var event = eventReader.nextEvent();
 
             if (event.isStartElement()
                     && getTestSuite().equals(event.asStartElement().getName())) {
-                suiteName = getOptionalValueOf(event.asStartElement(), NAME).orElse(EMPTY);
+                suiteNames.push(getOptionalValueOf(event.asStartElement(), NAME).orElse(EMPTY));
+            } else if (event.isEndElement()
+                    && getTestSuite().equals(event.asEndElement().getName())) {
+                suiteNames.pop();
             } else if (event.isStartElement()
                     && getTestCase().equals(event.asStartElement().getName())) {
-                tests.add(readTestCase(eventReader, event.asStartElement(), suiteName, root, fileName));
+                tests.add(readTestCase(eventReader, event.asStartElement(), suiteNames.element(), root, fileName));
             }
         }
 
