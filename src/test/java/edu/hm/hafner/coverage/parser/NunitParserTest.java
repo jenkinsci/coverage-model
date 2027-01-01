@@ -19,6 +19,7 @@ import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
+import org.junitpioneer.jupiter.Issue;
 
 class NunitParserTest extends AbstractParserTest {
     @Test
@@ -38,6 +39,7 @@ class NunitParserTest extends AbstractParserTest {
     }
 
     @Test
+    @Issue("https://github.com/jenkinsci/coverage-model/issues/424")
     void shouldAssignNunit2TestsToOuterSuiteAfterNestedSuite() {
         var xml = """
                 <test-results>
