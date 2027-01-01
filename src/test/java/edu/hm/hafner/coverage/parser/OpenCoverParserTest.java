@@ -268,6 +268,7 @@ class OpenCoverParserTest extends AbstractParserTest {
     }
 
     @Test
+    @Issue("https://github.com/jenkinsci/coverage-model/issues/401")
     void shouldReadAllModules() {
         var root = readReport("opencover-several-modules.xml");
 
@@ -287,26 +288,24 @@ class OpenCoverParserTest extends AbstractParserTest {
                         .satisfies(node ->
                                 assertThat(node.getParent().getParentName()).isEqualTo("-.Shop.Web")));
 
-        // Shop.Core is part of the report twice, only the first one is used
-        assertThat(getLog().getErrorMessages())
-                .contains("Found a duplicate module 'Shop.Core', only the coverage of the first one is used");
+        assertThat(getLog().getErrorMessages()).isEmpty();
         assertThat(root.aggregateValues())
                 .contains(
                         Coverage.valueOf(MODULE, "3/3"),
                         Coverage.valueOf(FILE, "2/2"),
-                        Coverage.valueOf(LINE, "3/6"),
-                        Coverage.valueOf(INSTRUCTION, "3/6"),
+                        Coverage.valueOf(LINE, "4/6"),
+                        Coverage.valueOf(INSTRUCTION, "4/6"),
                         new Value(LOC, 6));
     }
 
     @Test
-    void shouldLogDuplicateModuleIfFirstOneHasNoCoverage() {
+    @Issue("https://github.com/jenkinsci/coverage-model/issues/401")
+    void shouldMergeDuplicateModuleIfFirstOneHasNoCoverage() {
         var root = readReport("opencover-duplicate-module.xml");
 
         assertThat(root.getAll(MODULE)).extracting(Node::getName).containsExactlyInAnyOrder("-", "Shop.Core");
-        assertThat(root.getValue(LINE)).isEmpty();
-        assertThat(getLog().getErrorMessages())
-                .contains("Found a duplicate module 'Shop.Core', only the coverage of the first one is used");
+        assertThat(root.getValue(LINE)).contains(Coverage.valueOf(LINE, "1/2"));
+        assertThat(getLog().getErrorMessages()).isEmpty();
     }
 
     @Test
@@ -396,6 +395,36 @@ class OpenCoverParserTest extends AbstractParserTest {
         assertThat(merged.getAll(FILE))
                 .singleElement()
                 .satisfies(node -> assertThat(node.getValue(LINE)).contains(Coverage.valueOf(LINE, "4/4")));
+    }
+
+    @Test
+    @Issue("https://github.com/jenkinsci/coverage-model/issues/401")
+    void shouldMergeCoverageFromRepeatedModules() {
+        var report = """
+                <CoverageSession><Modules>
+                  <Module><ModuleName>Example</ModuleName>
+                    <Files><File uid="1" fullPath="Example.cs"/></Files>
+                    <Classes><Class><FullName>Example</FullName><Methods>
+                      <Method cyclomaticComplexity="1"><Name>Example::a()</Name><FileRef uid="1"/>
+                        <SequencePoints><SequencePoint sl="1" vc="1"/><SequencePoint sl="2" vc="0"/></SequencePoints>
+                      </Method>
+                    </Methods></Class></Classes>
+                  </Module>
+                  <Module><ModuleName>Example</ModuleName>
+                    <Files><File uid="1" fullPath="Example.cs"/></Files>
+                    <Classes><Class><FullName>Example</FullName><Methods>
+                      <Method cyclomaticComplexity="1"><Name>Example::a()</Name><FileRef uid="1"/>
+                        <SequencePoints><SequencePoint sl="1" vc="0"/><SequencePoint sl="2" vc="1"/></SequencePoints>
+                      </Method>
+                    </Methods></Class></Classes>
+                  </Module>
+                </Modules></CoverageSession>
+                """;
+        var root = new OpenCoverParser().parse(new StringReader(report), "example.xml", getLog());
+
+        assertThat(root.getAll(MODULE)).extracting(Node::getName).containsExactlyInAnyOrder("-", "Example");
+        assertThat(root.getValue(LINE)).contains(Coverage.valueOf(LINE, "2/2"));
+        assertThat(getLog().getErrorMessages()).isEmpty();
     }
 
     private ModuleNode parseMergeReport(final Map<String, Boolean> methods) {

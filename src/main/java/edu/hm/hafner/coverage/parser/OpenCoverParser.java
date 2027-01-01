@@ -97,7 +97,7 @@ public class OpenCoverParser extends CoverageParser {
                     var startElement = event.asStartElement();
                     if (MODULE.equals(startElement.getName())
                             && startElement.getAttributeByName(MODULE_SKIPPED) == null) {
-                        readModule(eventReader, log).ifPresent(module -> addModule(modules, module, log));
+                        readModule(eventReader, log).ifPresent(module -> addModule(modules, module));
                     }
                 }
             }
@@ -113,10 +113,8 @@ public class OpenCoverParser extends CoverageParser {
         }
     }
 
-    private void addModule(final Map<String, ModuleNode> modules, final ModuleNode module, final FilteredLog log) {
-        if (modules.putIfAbsent(module.getName(), module) != null) {
-            log.logError("Found a duplicate module '%s', only the coverage of the first one is used", module.getName());
-        }
+    private void addModule(final Map<String, ModuleNode> modules, final ModuleNode module) {
+        modules.merge(module.getName(), module, (first, next) -> (ModuleNode) first.merge(next));
     }
 
     private Optional<ModuleNode> readModule(final XMLEventReader reader, final FilteredLog log)
