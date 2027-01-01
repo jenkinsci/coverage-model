@@ -6,6 +6,7 @@ import edu.hm.hafner.util.TreeStringBuilder;
 import java.io.Serial;
 import java.io.Serializable;
 import java.util.Objects;
+import org.apache.commons.lang3.ClassUtils;
 import org.apache.commons.lang3.StringUtils;
 
 /**
@@ -263,9 +264,9 @@ public final class Mutation implements Serializable {
          * @param treeStringBuilder the tree string builder to create the file names
          */
         public void buildAndAddToModule(final ModuleNode root, final TreeStringBuilder treeStringBuilder) {
-            var packageName = StringUtils.substringBeforeLast(mutatedClass, ".");
+            var packageName = ClassUtils.getPackageName(mutatedClass); // empty for classes in the default package
             var packageNode = root.findOrCreatePackageNode(packageName);
-            var relativePath = packageName.replace('.', '/') + '/' + sourceFile;
+            var relativePath = packageName.isEmpty() ? sourceFile : packageName.replace('.', '/') + '/' + sourceFile;
             var fileNode = packageNode.findOrCreateFileNode(sourceFile, treeStringBuilder.intern(relativePath));
             var classNode = fileNode.findOrCreateClassNode(mutatedClass);
             var methodNode = classNode
