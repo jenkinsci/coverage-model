@@ -275,9 +275,10 @@ public abstract class Node implements Serializable {
      * @param value the value to add
      */
     public void addValue(final Value value) {
-        if (getMetricsOfValues().anyMatch(value.getMetric()::equals)) {
-            throw new IllegalArgumentException(
-                    "There is already a leaf %s with the metric %s".formatted(value, value.getMetric()));
+        var existing = Value.findValue(value.getMetric(), values);
+        if (existing.isPresent()) {
+            throw new IllegalArgumentException("There is already a leaf %s with the metric %s in %s"
+                    .formatted(existing.get(), value.getMetric(), this));
         }
         replaceValue(value);
     }

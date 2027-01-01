@@ -231,6 +231,20 @@ class NodeTest {
     }
 
     @Test
+    @Issue("https://github.com/jenkinsci/coverage-model/issues/438")
+    void shouldReportExistingValueAndNodeOnDuplicateMetric() {
+        var classNode = new ClassNode("shop.Shop");
+        classNode.addValue(new Value(LOC, 24));
+
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> classNode.addValue(new Value(LOC, 8)))
+                .withMessageContaining("Lines of Code: 24")
+                .withMessageContaining("LOC")
+                .withMessageContaining("shop.Shop")
+                .withMessageNotContaining("Lines of Code: 8");
+    }
+
+    @Test
     void shouldReturnAllNodesOfSpecificMetricType() {
         var parent = new ModuleNode("Parent");
         var child1 = new PackageNode("ChildOne");

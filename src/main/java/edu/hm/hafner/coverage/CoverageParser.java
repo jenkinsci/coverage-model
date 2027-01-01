@@ -73,7 +73,7 @@ public abstract class CoverageParser implements Serializable {
             getTreeStringBuilder().dedup();
             return moduleNode;
         } catch (IllegalArgumentException e) {
-            if (!ignoreErrors() && Strings.CS.contains(e.getMessage(), "same child")) {
+            if (!ignoreErrors() && isDuplicateElementError(e)) {
                 throw new ParsingException(
                         e,
                         "A duplicate element was detected in '%s' while parsing this coverage report. "
@@ -85,6 +85,11 @@ public abstract class CoverageParser implements Serializable {
             }
             throw e;
         }
+    }
+
+    private boolean isDuplicateElementError(final IllegalArgumentException exception) {
+        return Strings.CS.contains(exception.getMessage(), "same child")
+                || Strings.CS.contains(exception.getMessage(), "already a leaf");
     }
 
     /**
