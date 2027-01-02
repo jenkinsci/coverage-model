@@ -97,9 +97,7 @@ public class OpenCoverParser extends CoverageParser {
                     var startElement = event.asStartElement();
                     if (MODULE.equals(startElement.getName())
                             && startElement.getAttributeByName(MODULE_SKIPPED) == null) {
-                        readModule(eventReader)
-                                .ifPresent(module -> modules.computeIfAbsent(module.name, ModuleData::new)
-                                        .add(module));
+                        readModule(eventReader).ifPresent(module -> addModule(modules, module, log));
                     }
                 }
             }
@@ -117,6 +115,14 @@ public class OpenCoverParser extends CoverageParser {
         } catch (XMLStreamException exception) {
             throw new ParsingException(exception);
         }
+    }
+
+    private static void addModule(
+            final Map<String, ModuleData> modules, final ModuleData module, final FilteredLog log) {
+        if (modules.containsKey(module.name)) {
+            log.logInfo("Merging repeated OpenCover module '%s'", module.name);
+        }
+        modules.computeIfAbsent(module.name, ModuleData::new).add(module);
     }
 
     private Optional<ModuleData> readModule(final XMLEventReader reader) throws XMLStreamException {
@@ -554,6 +560,7 @@ public class OpenCoverParser extends CoverageParser {
                 var existing = points.get(key);
                 if (existing == null) {
                     first.add(point);
+                    points.put(key, point);
                 } else if (point.isVisited()) {
                     existing.setRight(1);
                 }
@@ -561,7 +568,8 @@ public class OpenCoverParser extends CoverageParser {
         }
 
         private static String pointKey(final CoverageHint point, final int index) {
-            return point.pointId().equals(":") ? "index:" + index : "point:" + point.pointId();
+            var identity = point.pointId().equals(":") ? "index:" + index : "point:" + point.pointId();
+            return point.getLineNumber() + ":" + identity;
         }
 
         /**

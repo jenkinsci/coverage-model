@@ -435,6 +435,7 @@ class OpenCoverParserTest extends AbstractParserTest {
         var root = parseModules(first, second);
         var file = root.findFile("Example.cs").orElseThrow();
 
+        assertThat(getLog().getInfoMessages()).contains("Merging repeated OpenCover module 'Example'");
         assertThat(file.getValue(LINE)).contains(Coverage.valueOf(LINE, "2/2"));
         assertThat(file.getValue(BRANCH)).contains(Coverage.valueOf(BRANCH, "2/2"));
         assertThat(file.getAll(METHOD)).singleElement().satisfies(method -> {
@@ -447,13 +448,41 @@ class OpenCoverParserTest extends AbstractParserTest {
     @Issue("https://github.com/jenkinsci/coverage-model/issues/401")
     void shouldKeepBranchesWhenAnotherModuleOnlyExecutesTheLine() {
         var covered = branchModule("1", 1, 1, 1, 0);
-        var uncovered = branchModule("2", 0, 0, 0, 1);
+        var uncovered = branchModule("2", 0, 0, 1, 0);
         for (var root : List.of(parseModules(covered, uncovered), parseModules(uncovered, covered))) {
             var file = root.findFile("Example.cs").orElseThrow();
+            assertThat(file.getCoveredOfLine(1)).isEqualTo(2);
+            assertThat(file.getMissedOfLine(1)).isZero();
             assertThat(file.getValue(BRANCH)).contains(Coverage.valueOf(BRANCH, "2/2"));
             assertThat(file.getAll(METHOD))
                     .singleElement()
                     .satisfies(method -> assertThat(method.getValue(BRANCH)).contains(Coverage.valueOf(BRANCH, "2/2")));
+        }
+    }
+
+    @Test
+    @Issue("https://github.com/jenkinsci/coverage-model/issues/401")
+    void shouldKeepDifferentLinesOfMethodsWithTheSameName() {
+        for (var offset : List.of(" offset=\"0\"", "")) {
+            var module = """
+                    <Module><ModuleName>Example</ModuleName>
+                      <Files><File uid="1" fullPath="Example.cs"/></Files>
+                      <Classes><Class><FullName>Example</FullName><Methods>
+                        <Method cyclomaticComplexity="1"><Name>Example::Register()</Name><FileRef uid="1"/>
+                          <SequencePoints><SequencePoint sl="10"$offset vc="0"/></SequencePoints>
+                        </Method>
+                        <Method cyclomaticComplexity="1"><Name>Example::Register()</Name><FileRef uid="1"/>
+                          <SequencePoints><SequencePoint sl="20"$offset vc="1"/></SequencePoints>
+                        </Method>
+                      </Methods></Class></Classes>
+                    </Module>
+                    """.replace("$offset", offset);
+            var file = parseModules(module).findFile("Example.cs").orElseThrow();
+            assertThat(file.getCoveredOfLine(10)).isZero();
+            assertThat(file.getMissedOfLine(10)).isEqualTo(1);
+            assertThat(file.getCoveredOfLine(20)).isEqualTo(1);
+            assertThat(file.getMissedOfLine(20)).isZero();
+            assertThat(file.getValue(LINE)).contains(Coverage.valueOf(LINE, "1/2"));
         }
     }
 
