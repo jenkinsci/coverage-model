@@ -427,6 +427,65 @@ class OpenCoverParserTest extends AbstractParserTest {
         assertThat(getLog().getErrorMessages()).isEmpty();
     }
 
+    @Test
+    @Issue("https://github.com/jenkinsci/coverage-model/issues/401")
+    void shouldMergeIndividualBranchesAndMethodLinesOfRepeatedModules() {
+        var first = branchModule("1", 1, 0, 1, 0);
+        var second = branchModule("2", 0, 1, 0, 1);
+        var root = parseModules(first, second);
+        var file = root.findFile("Example.cs").orElseThrow();
+
+        assertThat(file.getValue(LINE)).contains(Coverage.valueOf(LINE, "2/2"));
+        assertThat(file.getValue(BRANCH)).contains(Coverage.valueOf(BRANCH, "2/2"));
+        assertThat(file.getAll(METHOD)).singleElement().satisfies(method -> {
+            assertThat(method.getValue(LINE)).contains(Coverage.valueOf(LINE, "2/2"));
+            assertThat(method.getValue(BRANCH)).contains(Coverage.valueOf(BRANCH, "2/2"));
+        });
+    }
+
+    @Test
+    @Issue("https://github.com/jenkinsci/coverage-model/issues/401")
+    void shouldKeepBranchesWhenAnotherModuleOnlyExecutesTheLine() {
+        var covered = branchModule("1", 1, 1, 1, 0);
+        var uncovered = branchModule("2", 0, 0, 0, 1);
+        for (var root : List.of(parseModules(covered, uncovered), parseModules(uncovered, covered))) {
+            var file = root.findFile("Example.cs").orElseThrow();
+            assertThat(file.getValue(BRANCH)).contains(Coverage.valueOf(BRANCH, "2/2"));
+            assertThat(file.getAll(METHOD))
+                    .singleElement()
+                    .satisfies(method -> assertThat(method.getValue(BRANCH)).contains(Coverage.valueOf(BRANCH, "2/2")));
+        }
+    }
+
+    private ModuleNode parseModules(final String... modules) {
+        var report = "<CoverageSession><Modules>" + String.join("", modules) + "</Modules></CoverageSession>";
+        return new OpenCoverParser().parse(new StringReader(report), "example.xml", getLog());
+    }
+
+    private String branchModule(final String id, final int left, final int right, final int line1, final int line2) {
+        return """
+                <Module><ModuleName>Example</ModuleName>
+                  <Files><File uid="$id" fullPath="Example.cs"/></Files>
+                  <Classes><Class><FullName>Example</FullName><Methods>
+                    <Method cyclomaticComplexity="2"><Name>Example::a()</Name><FileRef uid="$id"/>
+                      <SequencePoints>
+                        <SequencePoint sl="1" offset="0" vc="$line1"/>
+                        <SequencePoint sl="2" offset="1" vc="$line2"/>
+                      </SequencePoints>
+                      <BranchPoints>
+                        <BranchPoint sl="1" offset="0" path="0" vc="$left"/>
+                        <BranchPoint sl="1" offset="0" path="1" vc="$right"/>
+                      </BranchPoints>
+                    </Method>
+                  </Methods></Class></Classes>
+                </Module>
+                """.replace("$id", id)
+                .replace("$line1", String.valueOf(line1))
+                .replace("$line2", String.valueOf(line2))
+                .replace("$left", String.valueOf(left))
+                .replace("$right", String.valueOf(right));
+    }
+
     private ModuleNode parseMergeReport(final Map<String, Boolean> methods) {
         var entries = new StringBuilder();
         for (var method : methods.entrySet()) {

@@ -16,12 +16,10 @@ import java.io.Serial;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 import javax.xml.namespace.QName;
 import javax.xml.stream.XMLEventReader;
 import javax.xml.stream.XMLStreamException;
@@ -62,6 +60,8 @@ public class OpenCoverParser extends CoverageParser {
 
     private static final QName SOURCE_LINE_NUMBER = new QName("sl");
     private static final QName SOURCE_LINE_HINT = new QName("vc");
+    private static final QName POINT_OFFSET = new QName("offset");
+    private static final QName POINT_PATH = new QName("path");
     private static final QName MODULE_SKIPPED = new QName("skippedDueTo");
     private static final QName METHOD_VISITED = new QName("visited");
     private static final QName UID = new QName("uid");
@@ -90,14 +90,16 @@ public class OpenCoverParser extends CoverageParser {
     protected ModuleNode parseReport(final Reader reader, final String fileName, final FilteredLog log) {
         try {
             var eventReader = new SecureXmlParserFactory().createXmlEventReader(reader);
-            Map<String, ModuleNode> modules = new LinkedHashMap<>();
+            Map<String, ModuleData> modules = new LinkedHashMap<>();
             while (eventReader.hasNext()) {
                 var event = eventReader.nextEvent();
                 if (event.isStartElement()) {
                     var startElement = event.asStartElement();
                     if (MODULE.equals(startElement.getName())
                             && startElement.getAttributeByName(MODULE_SKIPPED) == null) {
-                        readModule(eventReader, log).ifPresent(module -> addModule(modules, module));
+                        readModule(eventReader)
+                                .ifPresent(module -> modules.computeIfAbsent(module.name, ModuleData::new)
+                                        .add(module));
                     }
                 }
             }
@@ -106,19 +108,18 @@ public class OpenCoverParser extends CoverageParser {
                 return new ModuleNode("empty");
             }
             var root = new ModuleNode(EMPTY);
-            root.addAllChildren(modules.values());
+            for (var data : modules.values()) {
+                var module = new ModuleNode(data.name);
+                createNodes(data.files, module, data.classes, log);
+                root.addChild(module);
+            }
             return root;
         } catch (XMLStreamException exception) {
             throw new ParsingException(exception);
         }
     }
 
-    private void addModule(final Map<String, ModuleNode> modules, final ModuleNode module) {
-        modules.merge(module.getName(), module, (first, next) -> (ModuleNode) first.merge(next));
-    }
-
-    private Optional<ModuleNode> readModule(final XMLEventReader reader, final FilteredLog log)
-            throws XMLStreamException {
+    private Optional<ModuleData> readModule(final XMLEventReader reader) throws XMLStreamException {
         Map<String, String> files = new HashMap<>();
         List<CoverageClassHolder> classes = new ArrayList<>();
         var moduleName = StringUtils.EMPTY;
@@ -148,9 +149,10 @@ public class OpenCoverParser extends CoverageParser {
             return Optional.empty();
         }
 
-        var moduleNode = new ModuleNode(moduleName);
-        createNodes(files, moduleNode, classes, log);
-        return Optional.of(moduleNode);
+        var module = new ModuleData(moduleName);
+        module.files.putAll(files);
+        module.classes.addAll(classes);
+        return Optional.of(module);
     }
 
     private void createNodes(
@@ -267,7 +269,8 @@ public class OpenCoverParser extends CoverageParser {
                             .getSequencePoints()
                             .add(new CoverageHint(
                                     getIntegerValueOf(nextElement, SOURCE_LINE_NUMBER),
-                                    getIntegerValueOf(nextElement, SOURCE_LINE_HINT)));
+                                    getIntegerValueOf(nextElement, SOURCE_LINE_HINT),
+                                    pointIdentity(nextElement)));
                 }
             } else if (event.isEndElement()) {
                 var endElement = event.asEndElement();
@@ -290,7 +293,8 @@ public class OpenCoverParser extends CoverageParser {
                             .getBranchPoints()
                             .add(new CoverageHint(
                                     getIntegerValueOf(nextElement, SOURCE_LINE_NUMBER),
-                                    getIntegerValueOf(nextElement, SOURCE_LINE_HINT)));
+                                    getIntegerValueOf(nextElement, SOURCE_LINE_HINT),
+                                    pointIdentity(nextElement)));
                 }
             } else if (event.isEndElement()) {
                 var endElement = event.asEndElement();
@@ -301,27 +305,59 @@ public class OpenCoverParser extends CoverageParser {
         }
     }
 
+    private String pointIdentity(final StartElement point) {
+        return getOptionalValueOf(point, POINT_OFFSET)
+                .map(offset ->
+                        offset + ":" + getOptionalValueOf(point, POINT_PATH).orElse(""))
+                .orElse(":");
+    }
+
     @SuppressFBWarnings("NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE")
     private String getFileName(final String relativePath) {
         return Path.of(PATH_UTIL.getAbsolutePath(relativePath)).getFileName().toString();
+    }
+
+    private static class ModuleData {
+        private final String name;
+        private final Map<String, String> files = new LinkedHashMap<>();
+        private final List<CoverageClassHolder> classes = new ArrayList<>();
+
+        ModuleData(final String name) {
+            this.name = name;
+        }
+
+        void add(final ModuleData module) {
+            Map<String, String> ids = new HashMap<>();
+            module.files.forEach((id, path) -> {
+                var newId = String.valueOf(files.size());
+                files.put(newId, path);
+                ids.put(id, newId);
+            });
+            for (var clazz : module.classes) {
+                for (var method : clazz.getMethods()) {
+                    method.setFileId(ids.getOrDefault(method.getFileId(), ""));
+                }
+                classes.add(clazz);
+            }
+        }
     }
 
     private static class FileCoverage {
         private final FileNode file;
         private final Map<Integer, LineCoverage> lines = new LinkedHashMap<>();
         private final List<CoverageHint> branchPoints = new ArrayList<>();
-        private final Map<String, Set<String>> fullNames = new HashMap<>();
+        private final Map<String, Map<String, CoverageMethod>> methods = new LinkedHashMap<>();
 
         FileCoverage(final FileNode file) {
             this.file = file;
         }
 
         void addMethod(final String className, final CoverageMethod method) {
-            var classNode = file.findOrCreateClassNode(className);
-            if (fullNames.computeIfAbsent(className, name -> new HashSet<>()).add(method.getFullName())) {
-                createMethodNode(classNode, method);
-                branchPoints.addAll(method.getBranchPoints());
-            }
+            methods.computeIfAbsent(className, name -> new LinkedHashMap<>())
+                    .merge(method.getFullName(), method, (first, next) -> {
+                        first.merge(next);
+                        return first;
+                    });
         }
 
         private void createMethodNode(final ClassNode classNode, final CoverageMethod method) {
@@ -357,6 +393,13 @@ public class OpenCoverParser extends CoverageParser {
         }
 
         void createLineCounters() {
+            methods.forEach((name, entries) -> {
+                var classNode = file.findOrCreateClassNode(name);
+                for (var method : entries.values()) {
+                    createMethodNode(classNode, method);
+                    branchPoints.addAll(method.getBranchPoints());
+                }
+            });
             addLineValue(file, lines);
             for (var point : branchPoints) {
                 var line = lines.get(point.getLineNumber());
@@ -414,8 +457,15 @@ public class OpenCoverParser extends CoverageParser {
         @Serial
         private static final long serialVersionUID = 1L;
 
-        CoverageHint(final Integer lineNumber, final Integer hint) {
+        private final String identity;
+
+        CoverageHint(final Integer lineNumber, final Integer hint, final String identity) {
             super(lineNumber, hint);
+            this.identity = identity;
+        }
+
+        String pointId() {
+            return identity;
         }
 
         Integer getLineNumber() {
@@ -476,6 +526,43 @@ public class OpenCoverParser extends CoverageParser {
         private int complexity;
         private final List<CoverageHint> sequencePoints = new ArrayList<>();
         private final List<CoverageHint> branchPoints = new ArrayList<>();
+
+        void merge(final CoverageMethod other) {
+            mergePoints(sequencePoints, other.sequencePoints);
+            mergePoints(branchPoints, other.branchPoints);
+            if (!sequencePoints.isEmpty()) {
+                instructionCovered = (int)
+                        sequencePoints.stream().filter(CoverageHint::isVisited).count();
+                instructionMissed = sequencePoints.size() - instructionCovered;
+            }
+            if (!branchPoints.isEmpty()) {
+                branchCovered = (int)
+                        branchPoints.stream().filter(CoverageHint::isVisited).count();
+                branchMissed = branchPoints.size() - branchCovered;
+            }
+        }
+
+        private static void mergePoints(final List<CoverageHint> first, final List<CoverageHint> next) {
+            Map<String, CoverageHint> points = new LinkedHashMap<>();
+            for (int i = 0; i < first.size(); i++) {
+                var point = first.get(i);
+                points.put(pointKey(point, i), point);
+            }
+            for (int i = 0; i < next.size(); i++) {
+                var point = next.get(i);
+                var key = pointKey(point, i);
+                var existing = points.get(key);
+                if (existing == null) {
+                    first.add(point);
+                } else if (point.isVisited()) {
+                    existing.setRight(1);
+                }
+            }
+        }
+
+        private static String pointKey(final CoverageHint point, final int index) {
+            return point.pointId().equals(":") ? "index:" + index : "point:" + point.pointId();
+        }
 
         /**
          * Returns the full name of the method as reported by OpenCover: {@code ReturnType
