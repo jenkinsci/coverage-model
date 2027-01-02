@@ -97,17 +97,17 @@ public class NunitParser extends AbstractTestParser {
     }
 
     private String readLegacyStatus(final StartElement testCaseElement) {
-        var executed = getValueOf(testCaseElement, EXECUTED);
-        return switch (executed) {
-            case "False" -> SKIPPED;
-            case "True" ->
-                switch (getValueOf(testCaseElement, SUCCESS_ATTRIBUTE)) {
-                    case "True" -> SUCCESS;
-                    case "False" -> FAILURE_RESULT;
-                    default -> throw new IllegalArgumentException("Invalid NUnit success attribute");
-                };
-            default -> throw new IllegalArgumentException("Invalid NUnit executed attribute");
-        };
+        var executed = getOptionalValueOf(testCaseElement, EXECUTED).orElse("");
+        var success = getOptionalValueOf(testCaseElement, SUCCESS_ATTRIBUTE).orElse("");
+        if ("true".equalsIgnoreCase(executed)) {
+            if ("true".equalsIgnoreCase(success)) {
+                return SUCCESS;
+            }
+            if ("false".equalsIgnoreCase(success)) {
+                return FAILURE_RESULT;
+            }
+        }
+        return SKIPPED;
     }
 
     private boolean isFailure(final XMLEvent event) {

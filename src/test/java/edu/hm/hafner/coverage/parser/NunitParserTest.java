@@ -16,7 +16,9 @@ import edu.hm.hafner.coverage.Value;
 import java.io.StringReader;
 import java.util.Collection;
 import java.util.NoSuchElementException;
+import org.assertj.core.groups.Tuple;
 import org.junit.jupiter.api.Test;
+import org.junitpioneer.jupiter.Issue;
 
 class NunitParserTest extends AbstractParserTest {
     @Test
@@ -36,18 +38,27 @@ class NunitParserTest extends AbstractParserTest {
     }
 
     @Test
+    @Issue("https://github.com/jenkinsci/coverage-model/issues/426")
     void shouldReadLegacyNunitStatusesWithoutResult() {
         var xml = """
                 <test-results><test-suite name="Fixture"><results>
-                  <test-case name="passes" executed="True" success="True" />
-                  <test-case name="fails" executed="True" success="False" />
+                  <test-case name="passes" executed="true" success="true" />
+                  <test-case name="fails" executed="TRUE" success="false" />
                   <test-case name="ignored" executed="False" />
+                  <test-case name="incomplete" executed="True" />
+                  <test-case name="unknown" executed="unknown" success="True" />
                 </results></test-suite></test-results>
                 """;
         var tree = new NunitParser().parse(new StringReader(xml), "nunit-legacy.xml", getLog());
         var tests = ((ClassNode) tree.getAll(Metric.CLASS).getFirst()).getTestCases();
-        assertThat(tests.stream().map(TestCase::getResult).toList())
-                .containsExactlyInAnyOrder(TestResult.PASSED, TestResult.FAILED, TestResult.SKIPPED);
+        assertThat(tests)
+                .extracting(TestCase::getTestName, TestCase::getResult)
+                .containsExactlyInAnyOrder(
+                        Tuple.tuple("passes", TestResult.PASSED),
+                        Tuple.tuple("fails", TestResult.FAILED),
+                        Tuple.tuple("ignored", TestResult.SKIPPED),
+                        Tuple.tuple("incomplete", TestResult.SKIPPED),
+                        Tuple.tuple("unknown", TestResult.SKIPPED));
     }
 
     @Override
