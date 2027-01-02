@@ -268,6 +268,7 @@ class OpenCoverParserTest extends AbstractParserTest {
     }
 
     @Test
+    @Issue("https://github.com/jenkinsci/coverage-model/issues/401")
     void shouldReadAllModules() {
         var root = readReport("opencover-several-modules.xml");
 
@@ -287,26 +288,24 @@ class OpenCoverParserTest extends AbstractParserTest {
                         .satisfies(node ->
                                 assertThat(node.getParent().getParentName()).isEqualTo("-.Shop.Web")));
 
-        // Shop.Core is part of the report twice, only the first one is used
-        assertThat(getLog().getErrorMessages())
-                .contains("Found a duplicate module 'Shop.Core', only the coverage of the first one is used");
+        assertThat(getLog().getErrorMessages()).isEmpty();
         assertThat(root.aggregateValues())
                 .contains(
                         Coverage.valueOf(MODULE, "3/3"),
                         Coverage.valueOf(FILE, "2/2"),
-                        Coverage.valueOf(LINE, "3/6"),
-                        Coverage.valueOf(INSTRUCTION, "3/6"),
+                        Coverage.valueOf(LINE, "4/6"),
+                        Coverage.valueOf(INSTRUCTION, "4/6"),
                         new Value(LOC, 6));
     }
 
     @Test
-    void shouldLogDuplicateModuleIfFirstOneHasNoCoverage() {
+    @Issue("https://github.com/jenkinsci/coverage-model/issues/401")
+    void shouldMergeDuplicateModuleIfFirstOneHasNoCoverage() {
         var root = readReport("opencover-duplicate-module.xml");
 
         assertThat(root.getAll(MODULE)).extracting(Node::getName).containsExactlyInAnyOrder("-", "Shop.Core");
-        assertThat(root.getValue(LINE)).isEmpty();
-        assertThat(getLog().getErrorMessages())
-                .contains("Found a duplicate module 'Shop.Core', only the coverage of the first one is used");
+        assertThat(root.getValue(LINE)).contains(Coverage.valueOf(LINE, "1/2"));
+        assertThat(getLog().getErrorMessages()).isEmpty();
     }
 
     @Test
@@ -396,6 +395,124 @@ class OpenCoverParserTest extends AbstractParserTest {
         assertThat(merged.getAll(FILE))
                 .singleElement()
                 .satisfies(node -> assertThat(node.getValue(LINE)).contains(Coverage.valueOf(LINE, "4/4")));
+    }
+
+    @Test
+    @Issue("https://github.com/jenkinsci/coverage-model/issues/401")
+    void shouldMergeCoverageFromRepeatedModules() {
+        var report = """
+                <CoverageSession><Modules>
+                  <Module><ModuleName>Example</ModuleName>
+                    <Files><File uid="1" fullPath="Example.cs"/></Files>
+                    <Classes><Class><FullName>Example</FullName><Methods>
+                      <Method cyclomaticComplexity="1"><Name>Example::a()</Name><FileRef uid="1"/>
+                        <SequencePoints><SequencePoint sl="1" vc="1"/><SequencePoint sl="2" vc="0"/></SequencePoints>
+                      </Method>
+                    </Methods></Class></Classes>
+                  </Module>
+                  <Module><ModuleName>Example</ModuleName>
+                    <Files><File uid="1" fullPath="Example.cs"/></Files>
+                    <Classes><Class><FullName>Example</FullName><Methods>
+                      <Method cyclomaticComplexity="1"><Name>Example::a()</Name><FileRef uid="1"/>
+                        <SequencePoints><SequencePoint sl="1" vc="0"/><SequencePoint sl="2" vc="1"/></SequencePoints>
+                      </Method>
+                    </Methods></Class></Classes>
+                  </Module>
+                </Modules></CoverageSession>
+                """;
+        var root = new OpenCoverParser().parse(new StringReader(report), "example.xml", getLog());
+
+        assertThat(root.getAll(MODULE)).extracting(Node::getName).containsExactlyInAnyOrder("-", "Example");
+        assertThat(root.getValue(LINE)).contains(Coverage.valueOf(LINE, "2/2"));
+        assertThat(getLog().getErrorMessages()).isEmpty();
+    }
+
+    @Test
+    @Issue("https://github.com/jenkinsci/coverage-model/issues/401")
+    void shouldMergeIndividualBranchesAndMethodLinesOfRepeatedModules() {
+        var first = branchModule("1", 1, 0, 1, 0);
+        var second = branchModule("2", 0, 1, 0, 1);
+        var root = parseModules(first, second);
+        var file = root.findFile("Example.cs").orElseThrow();
+
+        assertThat(getLog().getInfoMessages()).contains("Merging repeated OpenCover module 'Example'");
+        assertThat(file.getValue(LINE)).contains(Coverage.valueOf(LINE, "2/2"));
+        assertThat(file.getValue(BRANCH)).contains(Coverage.valueOf(BRANCH, "2/2"));
+        assertThat(file.getAll(METHOD)).singleElement().satisfies(method -> {
+            assertThat(method.getValue(LINE)).contains(Coverage.valueOf(LINE, "2/2"));
+            assertThat(method.getValue(BRANCH)).contains(Coverage.valueOf(BRANCH, "2/2"));
+        });
+    }
+
+    @Test
+    @Issue("https://github.com/jenkinsci/coverage-model/issues/401")
+    void shouldKeepBranchesWhenAnotherModuleOnlyExecutesTheLine() {
+        var covered = branchModule("1", 1, 1, 1, 0);
+        var uncovered = branchModule("2", 0, 0, 1, 0);
+        for (var root : List.of(parseModules(covered, uncovered), parseModules(uncovered, covered))) {
+            var file = root.findFile("Example.cs").orElseThrow();
+            assertThat(file.getCoveredOfLine(1)).isEqualTo(2);
+            assertThat(file.getMissedOfLine(1)).isZero();
+            assertThat(file.getValue(BRANCH)).contains(Coverage.valueOf(BRANCH, "2/2"));
+            assertThat(file.getAll(METHOD))
+                    .singleElement()
+                    .satisfies(method -> assertThat(method.getValue(BRANCH)).contains(Coverage.valueOf(BRANCH, "2/2")));
+        }
+    }
+
+    @Test
+    @Issue("https://github.com/jenkinsci/coverage-model/issues/401")
+    void shouldKeepDifferentLinesOfMethodsWithTheSameName() {
+        for (var offset : List.of(" offset=\"0\"", "")) {
+            var module = """
+                    <Module><ModuleName>Example</ModuleName>
+                      <Files><File uid="1" fullPath="Example.cs"/></Files>
+                      <Classes><Class><FullName>Example</FullName><Methods>
+                        <Method cyclomaticComplexity="1"><Name>Example::Register()</Name><FileRef uid="1"/>
+                          <SequencePoints><SequencePoint sl="10"$offset vc="0"/></SequencePoints>
+                        </Method>
+                        <Method cyclomaticComplexity="1"><Name>Example::Register()</Name><FileRef uid="1"/>
+                          <SequencePoints><SequencePoint sl="20"$offset vc="1"/></SequencePoints>
+                        </Method>
+                      </Methods></Class></Classes>
+                    </Module>
+                    """.replace("$offset", offset);
+            var file = parseModules(module).findFile("Example.cs").orElseThrow();
+            assertThat(file.getCoveredOfLine(10)).isZero();
+            assertThat(file.getMissedOfLine(10)).isEqualTo(1);
+            assertThat(file.getCoveredOfLine(20)).isEqualTo(1);
+            assertThat(file.getMissedOfLine(20)).isZero();
+            assertThat(file.getValue(LINE)).contains(Coverage.valueOf(LINE, "1/2"));
+        }
+    }
+
+    private ModuleNode parseModules(final String... modules) {
+        var report = "<CoverageSession><Modules>" + String.join("", modules) + "</Modules></CoverageSession>";
+        return new OpenCoverParser().parse(new StringReader(report), "example.xml", getLog());
+    }
+
+    private String branchModule(final String id, final int left, final int right, final int line1, final int line2) {
+        return """
+                <Module><ModuleName>Example</ModuleName>
+                  <Files><File uid="$id" fullPath="Example.cs"/></Files>
+                  <Classes><Class><FullName>Example</FullName><Methods>
+                    <Method cyclomaticComplexity="2"><Name>Example::a()</Name><FileRef uid="$id"/>
+                      <SequencePoints>
+                        <SequencePoint sl="1" offset="0" vc="$line1"/>
+                        <SequencePoint sl="2" offset="1" vc="$line2"/>
+                      </SequencePoints>
+                      <BranchPoints>
+                        <BranchPoint sl="1" offset="0" path="0" vc="$left"/>
+                        <BranchPoint sl="1" offset="0" path="1" vc="$right"/>
+                      </BranchPoints>
+                    </Method>
+                  </Methods></Class></Classes>
+                </Module>
+                """.replace("$id", id)
+                .replace("$line1", String.valueOf(line1))
+                .replace("$line2", String.valueOf(line2))
+                .replace("$left", String.valueOf(left))
+                .replace("$right", String.valueOf(right));
     }
 
     private ModuleNode parseMergeReport(final Map<String, Boolean> methods) {
