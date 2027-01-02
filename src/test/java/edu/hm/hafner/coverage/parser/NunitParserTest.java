@@ -30,12 +30,19 @@ class NunitParserTest extends AbstractParserTest {
                   <test-case name="fails" executed="True" result="Failure" />
                   <test-case name="errors" executed="True" result="Error" />
                   <test-case name="ignored" executed="False" result="Ignored" />
+                  <test-case name="broken" executed="False" result="NotRunnable" />
                 </results></test-suite></test-results>
                 """;
         var tree = new NunitParser().parse(new StringReader(xml), "nunit2.xml", getLog());
         var tests = ((ClassNode) tree.getAll(Metric.CLASS).getFirst()).getTestCases();
-        assertThat(tests.stream().map(TestCase::getResult).toList())
-                .containsExactlyInAnyOrder(TestResult.PASSED, TestResult.FAILED, TestResult.FAILED, TestResult.SKIPPED);
+        assertThat(tests)
+                .extracting(TestCase::getTestName, TestCase::getResult)
+                .containsExactlyInAnyOrder(
+                        tuple("passes", TestResult.PASSED),
+                        tuple("fails", TestResult.FAILED),
+                        tuple("errors", TestResult.FAILED),
+                        tuple("ignored", TestResult.SKIPPED),
+                        tuple("broken", TestResult.FAILED));
     }
 
     @Test
@@ -94,15 +101,19 @@ class NunitParserTest extends AbstractParserTest {
         assertThat(getFirstTest(tree).getDescription()).contains("Intentional failure");
 
         assertThat(tree.aggregateValues()).contains(new Value(Metric.TESTS, 28));
-        var results = tree.getAll(Metric.CLASS).stream()
+        var tests = tree.getAll(Metric.CLASS).stream()
                 .map(ClassNode.class::cast)
                 .map(ClassNode::getTestCases)
                 .flatMap(Collection::stream)
-                .map(TestCase::getResult)
                 .toList();
+        assertThat(tests)
+                .filteredOn(test -> test.getResult() == TestResult.FAILED)
+                .extracting(TestCase::getDescription)
+                .contains("Method is not public", "No arguments were provided", "No suitable constructor was found");
+        var results = tests.stream().map(TestCase::getResult).toList();
         assertThat(results).filteredOn(TestResult.PASSED::equals).hasSize(18);
-        assertThat(results).filteredOn(TestResult.FAILED::equals).hasSize(2);
-        assertThat(results).filteredOn(TestResult.SKIPPED::equals).hasSize(8);
+        assertThat(results).filteredOn(TestResult.FAILED::equals).hasSize(5);
+        assertThat(results).filteredOn(TestResult.SKIPPED::equals).hasSize(5);
     }
 
     @Test
