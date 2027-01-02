@@ -387,6 +387,18 @@ class PitestParserTest extends AbstractParserTest {
     }
 
     @Test
+    void shouldAssignClassesWithoutPackageToEmptyPackage() {
+        var tree = readReport("mutations-default-package.xml");
+
+        assertThat(tree.getAll(PACKAGE)).extracting(Node::getName).containsExactly("-");
+        assertThat(tree.getAllFileNodes()).singleElement().satisfies(file -> {
+            assertThat(file).hasName("Calculator.java").hasRelativePath("Calculator.java");
+            assertThat(file.getMutations()).hasSize(2);
+            assertThat(getClassNames(file)).containsExactlyInAnyOrder("Calculator", "Calculator$Memory");
+        });
+    }
+
+    @Test
     void shouldFailWhenParsingInvalidFiles() {
         assertThatExceptionOfType(ParsingException.class).isThrownBy(() -> readReport("/design.puml"));
     }

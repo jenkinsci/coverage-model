@@ -9,6 +9,7 @@ import edu.hm.hafner.coverage.Metric;
 import edu.hm.hafner.coverage.ModuleNode;
 import edu.hm.hafner.coverage.Node;
 import edu.hm.hafner.coverage.PackageNode;
+import edu.hm.hafner.coverage.Value;
 import edu.hm.hafner.util.FilteredLog;
 import edu.hm.hafner.util.PathUtil;
 import edu.hm.hafner.util.SecureXmlParserFactory;
@@ -80,7 +81,7 @@ public class MetricsParser extends CoverageParser {
                         root = new ModuleNode(
                                 getOptionalValueOf(startElement, PROJECT_NAME).orElse(""));
                     } else if (PACKAGE.equals(tagName)) {
-                        readPackage(eventReader, root, startElement, fileName);
+                        readPackage(eventReader, root, startElement, fileName, log);
                     }
                 }
             }
@@ -97,7 +98,11 @@ public class MetricsParser extends CoverageParser {
 
     @CanIgnoreReturnValue
     private PackageNode readPackage(
-            final XMLEventReader reader, final ModuleNode root, final StartElement startElement, final String fileName)
+            final XMLEventReader reader,
+            final ModuleNode root,
+            final StartElement startElement,
+            final String fileName,
+            final FilteredLog log)
             throws XMLStreamException {
         var packageName = getValueOf(startElement, NAME);
         var packageNode = root.findOrCreatePackageNode(packageName);
@@ -107,9 +112,9 @@ public class MetricsParser extends CoverageParser {
             if (event.isStartElement()) {
                 var nextElement = event.asStartElement();
                 if (FILE.equals(nextElement.getName())) {
-                    readSourceFile(reader, packageNode, nextElement, fileName);
+                    readSourceFile(reader, packageNode, nextElement, fileName, log);
                 } else if (METRIC.equals(nextElement.getName())) {
-                    readValueCounter(packageNode, nextElement);
+                    readValueCounter(packageNode, nextElement, fileName, log);
                 }
             } else if (event.isEndElement()) {
                 var endElement = event.asEndElement();
@@ -127,7 +132,8 @@ public class MetricsParser extends CoverageParser {
             final FileNode fileNode,
             final StartElement startElement,
             final String fileName,
-            final PackageNode packageNode)
+            final PackageNode packageNode,
+            final FilteredLog log)
             throws XMLStreamException {
         var classNode = fileNode.findOrCreateClassNode(packageNode.getName() + "." + getValueOf(startElement, NAME));
         while (reader.hasNext()) {
@@ -136,9 +142,9 @@ public class MetricsParser extends CoverageParser {
             if (event.isStartElement()) {
                 var nextElement = event.asStartElement();
                 if (METHOD.equals(nextElement.getName())) {
-                    readMethod(reader, classNode, nextElement, fileName);
+                    readMethod(reader, classNode, nextElement, fileName, log);
                 } else if (METRIC.equals(nextElement.getName())) {
-                    readValueCounter(classNode, nextElement);
+                    readValueCounter(classNode, nextElement, fileName, log);
                 }
             } else if (event.isEndElement()) {
                 var endElement = event.asEndElement();
@@ -159,7 +165,8 @@ public class MetricsParser extends CoverageParser {
             final XMLEventReader reader,
             final PackageNode packageNode,
             final StartElement startElement,
-            final String fileName)
+            final String fileName,
+            final FilteredLog log)
             throws XMLStreamException {
         var sourceFileName = getSourceFileName(startElement);
         var fileNode = packageNode.findOrCreateFileNode(sourceFileName, internPath(getValueOf(startElement, NAME)));
@@ -170,9 +177,9 @@ public class MetricsParser extends CoverageParser {
             if (event.isStartElement()) {
                 var nextElement = event.asStartElement();
                 if (CLASS.equals(nextElement.getName())) {
-                    readClass(reader, fileNode, nextElement, fileName, packageNode);
+                    readClass(reader, fileNode, nextElement, fileName, packageNode, log);
                 } else if (METRIC.equals(nextElement.getName())) {
-                    readValueCounter(fileNode, nextElement);
+                    readValueCounter(fileNode, nextElement, fileName, log);
                 }
             } else if (event.isEndElement()) {
                 var endElement = event.asEndElement();
@@ -198,18 +205,26 @@ public class MetricsParser extends CoverageParser {
             final XMLEventReader reader,
             final ClassNode classNode,
             final StartElement startElement,
-            final String fileName)
+            final String fileName,
+            final FilteredLog log)
             throws XMLStreamException {
         var methodNode = createMethod(startElement);
-        classNode.addChild(methodNode);
+        var isDuplicate = classNode.hasChild(methodNode.getMetric(), methodNode.getId()) && ignoreErrors();
+        if (isDuplicate) {
+            log.logError(
+                    "Found a duplicate method '%s' in '%s' for '%s': skipping duplicate method",
+                    methodNode.getId(), fileName, classNode.getName());
+        } else {
+            classNode.addChild(methodNode);
+        }
 
         while (reader.hasNext()) {
             var event = reader.nextEvent();
 
             if (event.isStartElement()) {
                 var nextElement = event.asStartElement();
-                if (METRIC.equals(nextElement.getName())) {
-                    readValueCounter(methodNode, nextElement);
+                if (!isDuplicate && METRIC.equals(nextElement.getName())) {
+                    readValueCounter(methodNode, nextElement, fileName, log);
                 }
             } else if (event.isEndElement()) {
                 var endElement = event.asEndElement();
@@ -225,10 +240,18 @@ public class MetricsParser extends CoverageParser {
         return new MethodNode(getValueOf(startElement, NAME), "", parseInteger(getValueOf(startElement, BEGIN_LINE)));
     }
 
-    private void readValueCounter(final Node node, final StartElement startElement) {
+    private void readValueCounter(
+            final Node node, final StartElement startElement, final String fileName, final FilteredLog log) {
         var currentType = getValueOf(startElement, NAME);
         var metric = Metric.fromName(currentType);
         var value = metric.parseValue(getValueOf(startElement, VALUE));
+        var existing = Value.findValue(metric, node.getValues());
+        if (existing.isPresent() && ignoreErrors()) {
+            log.logError(
+                    "Found a duplicate metric '%s' in '%s' for '%s': keeping '%s' and ignoring '%s'",
+                    metric, fileName, node.getName(), existing.get(), value);
+            return;
+        }
         node.addValue(value);
     }
 }

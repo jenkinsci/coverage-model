@@ -18,6 +18,7 @@ import java.util.Locale;
 import org.assertj.core.data.Offset;
 import org.junit.jupiter.api.Test;
 import org.junitpioneer.jupiter.DefaultLocale;
+import org.junitpioneer.jupiter.Issue;
 
 @DefaultLocale("en")
 class MetricsParserTest extends AbstractParserTest {
@@ -241,5 +242,89 @@ class MetricsParserTest extends AbstractParserTest {
     @Test
     void shouldFailWhenParsingInvalidFiles() {
         assertThatExceptionOfType(ParsingException.class).isThrownBy(() -> readReport("/design.puml"));
+    }
+
+    @Test
+    @Issue("https://github.com/jenkinsci/coverage-model/issues/438")
+    void shouldIgnoreDuplicateClassMetrics() {
+        var tree = readReport("duplicate-class-metrics.xml", ProcessingMode.IGNORE_ERRORS);
+
+        assertThat(tree.getAll(CLASS))
+                .extracting(Node::getName)
+                .containsExactlyInAnyOrder("shop.Cart", "shop.Shop", "shop.Labels.Helper");
+
+        assertThat(tree.findClass("shop.Cart"))
+                .hasValueSatisfying(cart -> assertThat(cart.getValues()).containsExactly(new Value(LOC, 17)));
+        assertThat(tree.findClass("shop.Shop")).hasValueSatisfying(shop -> {
+            assertThat(shop.getValues()).containsExactlyInAnyOrder(new Value(LOC, 24), new Value(NCSS, 9));
+            assertThat(shop.getAllMethodNodes())
+                    .extracting(MethodNode::getMethodName)
+                    .containsExactlyInAnyOrder("checkout", "run");
+        });
+        assertThat(tree.findClass("shop.Labels.Helper"))
+                .hasValueSatisfying(helper -> assertThat(helper.getValues()).containsExactly(new Value(LOC, 12)));
+
+        assertThat(getLog().hasErrors()).isTrue();
+        assertThat(getLog().getErrorMessages())
+                .contains(
+                        "Found a duplicate metric 'LOC' in 'duplicate-class-metrics.xml' for 'shop.Shop': keeping 'Lines of Code: 24' and ignoring 'Lines of Code: 8'",
+                        "Found a duplicate metric 'NCSS' in 'duplicate-class-metrics.xml' for 'shop.Shop': keeping 'Non Commenting Source Statements: 9' and ignoring 'Non Commenting Source Statements: 3'",
+                        "Found a duplicate metric 'LOC' in 'duplicate-class-metrics.xml' for 'shop.Labels.Helper': keeping 'Lines of Code: 12' and ignoring 'Lines of Code: 6'");
+    }
+
+    @Test
+    @Issue("https://github.com/jenkinsci/coverage-model/issues/438")
+    void shouldFailOnDuplicateClassMetricsInFailFastMode() {
+        assertThatExceptionOfType(ParsingException.class)
+                .isThrownBy(() -> readReport("duplicate-class-metrics.xml", ProcessingMode.FAIL_FAST))
+                .withCauseInstanceOf(IllegalArgumentException.class)
+                .withMessageContaining("duplicate-class-metrics.xml")
+                .withMessageContaining("shop.Shop")
+                .withMessageContaining("LOC")
+                .withMessageContaining("Lines of Code: 24")
+                .withMessageContaining("ignoreErrors=true");
+    }
+
+    @Test
+    @Issue("https://github.com/jenkinsci/coverage-model/issues/438")
+    void shouldIgnoreDuplicateMethods() {
+        var tree = readReport("duplicate-methods.xml", ProcessingMode.IGNORE_ERRORS);
+
+        assertThat(tree.getAll(CLASS)).extracting(Node::getName).containsExactlyInAnyOrder("shop.Shop", "shop.Cart");
+
+        assertThat(tree.findClass("shop.Cart"))
+                .hasValueSatisfying(cart -> assertThat(cart.getValues()).containsExactly(new Value(LOC, 17)));
+        assertThat(tree.findClass("shop.Shop")).hasValueSatisfying(shop -> {
+            assertThat(shop.getValues()).containsExactlyInAnyOrder(new Value(LOC, 24), new Value(NCSS, 9));
+            var methods = shop.getAllMethodNodes();
+            assertThat(methods).extracting(Node::getId).containsExactlyInAnyOrder("run#14", "run#18", "checkout#22");
+            assertThat(methods.stream().filter(m -> "run#14".equals(m.getId())).findFirst())
+                    .hasValueSatisfying(m -> assertThat(m.getValues())
+                            .containsExactlyInAnyOrder(new Value(NCSS, 2), new Value(CYCLOMATIC_COMPLEXITY, 1)));
+            assertThat(methods.stream().filter(m -> "run#18".equals(m.getId())).findFirst())
+                    .hasValueSatisfying(m -> assertThat(m.getValues()).containsExactly(new Value(NCSS, 3)));
+            assertThat(methods.stream()
+                            .filter(m -> "checkout#22".equals(m.getId()))
+                            .findFirst())
+                    .hasValueSatisfying(m -> assertThat(m.getValues()).containsExactly(new Value(NCSS, 5)));
+        });
+
+        assertThat(getLog().hasErrors()).isTrue();
+        assertThat(getLog().getErrorMessages())
+                .containsExactly(
+                        "Errors",
+                        "Found a duplicate method 'run#14' in 'duplicate-methods.xml' for 'shop.Shop': skipping duplicate method");
+    }
+
+    @Test
+    @Issue("https://github.com/jenkinsci/coverage-model/issues/438")
+    void shouldFailOnDuplicateMethodsInFailFastMode() {
+        assertThatExceptionOfType(ParsingException.class)
+                .isThrownBy(() -> readReport("duplicate-methods.xml", ProcessingMode.FAIL_FAST))
+                .withCauseInstanceOf(IllegalArgumentException.class)
+                .withMessageContaining("duplicate-methods.xml")
+                .withMessageContaining("shop.Shop")
+                .withMessageContaining("[METHOD] run <14>")
+                .withMessageContaining("ignoreErrors=true");
     }
 }

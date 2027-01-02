@@ -25,6 +25,7 @@ public class NunitParser extends AbstractTestParser {
 
     private static final QName TEST_SUITE = new QName("test-suite");
     private static final QName TEST_CASE = new QName("test-case");
+    private static final QName REASON = new QName("reason");
     private static final QName RESULT = new QName("result");
     private static final QName EXECUTED = new QName("executed");
     private static final QName SUCCESS_ATTRIBUTE = new QName("success");
@@ -36,6 +37,7 @@ public class NunitParser extends AbstractTestParser {
     private static final String SUCCESS = "Success";
     private static final String FAILURE_RESULT = "Failure";
     private static final String ERROR = "Error";
+    private static final String NOT_RUNNABLE = "NotRunnable";
 
     /** Creates a new instance of {@link NunitParser}. */
     public NunitParser() {
@@ -63,13 +65,16 @@ public class NunitParser extends AbstractTestParser {
 
         builder.withTestName(getOptionalValueOf(testCaseElement, NAME).orElse(createId()));
 
-        readStatus(testCaseElement, builder);
+        var status = getOptionalValueOf(testCaseElement, RESULT).orElseGet(() -> readLegacyStatus(testCaseElement));
+        readStatus(status, builder);
 
         while (reader.hasNext()) {
             var event = reader.nextEvent();
 
             if (event.isStartElement() && isFailure(event)) {
                 readFailure(reader, builder);
+            } else if (isNotRunnableReason(event, status)) {
+                readReason(reader, builder);
             } else if (event.isEndElement()
                     && TEST_CASE.equals(event.asEndElement().getName())) {
                 var className = getOptionalValueOf(testCaseElement, CLASS_NAME).orElse(suiteName);
@@ -83,13 +88,12 @@ public class NunitParser extends AbstractTestParser {
         throw createEofException(fileName);
     }
 
-    private void readStatus(final StartElement testCaseElement, final TestCaseBuilder builder) {
-        var status = getOptionalValueOf(testCaseElement, RESULT).orElseGet(() -> readLegacyStatus(testCaseElement));
+    private void readStatus(final String status, final TestCaseBuilder builder) {
         switch (status) {
             case PASSED, SUCCESS:
                 builder.withStatus(TestCase.TestResult.PASSED);
                 break;
-            case FAILED, FAILURE_RESULT, ERROR:
+            case FAILED, FAILURE_RESULT, ERROR, NOT_RUNNABLE:
                 builder.withStatus(TestCase.TestResult.FAILED);
                 break;
             case SKIPPED:
@@ -111,6 +115,21 @@ public class NunitParser extends AbstractTestParser {
             }
         }
         return SKIPPED;
+    }
+
+    private void readReason(final XMLEventReader reader, final TestCaseBuilder builder) throws XMLStreamException {
+        while (reader.hasNext()) {
+            var event = reader.nextEvent();
+            if (event.isStartElement() && MESSAGE.equals(getElementName(event))) {
+                builder.withDescription(reader.getElementText());
+            } else if (event.isEndElement() && REASON.equals(getElementName(event))) {
+                return;
+            }
+        }
+    }
+
+    private boolean isNotRunnableReason(final XMLEvent event, final String status) {
+        return event.isStartElement() && NOT_RUNNABLE.equals(status) && REASON.equals(getElementName(event));
     }
 
     private boolean isFailure(final XMLEvent event) {

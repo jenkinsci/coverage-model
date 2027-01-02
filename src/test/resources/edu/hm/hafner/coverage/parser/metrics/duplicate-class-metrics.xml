@@ -1,0 +1,31 @@
+<metrics source="PMD">
+  <package name="shop">
+    <file name="src/main/java/shop/Cart.java">
+      <class name="Cart">
+        <metric name="LOC" value="17"/>
+      </class>
+    </file>
+    <file name="src/main/java/shop/Shop.java">
+      <class name="Shop">
+        <metric name="LOC" value="24"/>
+        <metric name="NCSS" value="9"/>
+        <method name="checkout" beginline="14" endline="14" begincolumn="9" endcolumn="17">
+          <metric name="NCSS" value="5"/>
+        </method>
+        <metric name="LOC" value="8"/>
+        <metric name="NCSS" value="3"/>
+        <method name="run" beginline="17" endline="17" begincolumn="25" endcolumn="28">
+          <metric name="NCSS" value="2"/>
+        </method>
+      </class>
+    </file>
+    <file name="src/main/java/shop/Labels.java">
+      <class name="Labels.Helper">
+        <metric name="LOC" value="12"/>
+      </class>
+      <class name="Labels.Helper">
+        <metric name="LOC" value="6"/>
+      </class>
+    </file>
+  </package>
+</metrics>

@@ -15,8 +15,10 @@ import edu.hm.hafner.coverage.TestCase.TestResult;
 import edu.hm.hafner.coverage.Value;
 import java.io.StringReader;
 import java.util.Collection;
+import java.util.Map;
 import java.util.NoSuchElementException;
 import org.assertj.core.groups.Tuple;
+import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
 import org.junitpioneer.jupiter.Issue;
 
@@ -29,12 +31,46 @@ class NunitParserTest extends AbstractParserTest {
                   <test-case name="fails" executed="True" result="Failure" />
                   <test-case name="errors" executed="True" result="Error" />
                   <test-case name="ignored" executed="False" result="Ignored" />
+                  <test-case name="broken" executed="False" result="NotRunnable" />
                 </results></test-suite></test-results>
                 """;
         var tree = new NunitParser().parse(new StringReader(xml), "nunit2.xml", getLog());
         var tests = ((ClassNode) tree.getAll(Metric.CLASS).getFirst()).getTestCases();
-        assertThat(tests.stream().map(TestCase::getResult).toList())
-                .containsExactlyInAnyOrder(TestResult.PASSED, TestResult.FAILED, TestResult.FAILED, TestResult.SKIPPED);
+        assertThat(tests)
+                .extracting(TestCase::getTestName, TestCase::getResult)
+                .containsExactlyInAnyOrder(
+                        tuple("passes", TestResult.PASSED),
+                        tuple("fails", TestResult.FAILED),
+                        tuple("errors", TestResult.FAILED),
+                        tuple("ignored", TestResult.SKIPPED),
+                        tuple("broken", TestResult.FAILED));
+    }
+
+    @Test
+    @Issue("https://github.com/jenkinsci/coverage-model/issues/424")
+    void shouldAssignNunit2TestsToOuterSuiteAfterNestedSuite() {
+        var xml = """
+                <test-results>
+                  <test-suite type="TestFixture" name="Calc">
+                    <results>
+                      <test-suite type="ParameterizedTest" name="Add">
+                        <results>
+                          <test-case name="Calc.Add(1,2)" executed="True" result="Success" />
+                        </results>
+                      </test-suite>
+                      <test-case name="Calc.Divide" executed="True" result="Failure" />
+                    </results>
+                  </test-suite>
+                </test-results>
+                """;
+        var tree = new NunitParser().parse(new StringReader(xml), "nunit2.xml", getLog());
+
+        var classNamesByTest = tree.getAll(Metric.CLASS).stream()
+                .map(ClassNode.class::cast)
+                .map(ClassNode::getTestCases)
+                .flatMap(Collection::stream)
+                .collect(Collectors.toMap(TestCase::getTestName, TestCase::getClassName));
+        assertThat(classNamesByTest).containsOnly(Map.entry("Calc.Add(1,2)", "Add"), Map.entry("Calc.Divide", "Calc"));
     }
 
     @Test
@@ -90,15 +126,19 @@ class NunitParserTest extends AbstractParserTest {
         assertThat(getFirstTest(tree).getDescription()).contains("Intentional failure");
 
         assertThat(tree.aggregateValues()).contains(new Value(Metric.TESTS, 28));
-        var results = tree.getAll(Metric.CLASS).stream()
+        var tests = tree.getAll(Metric.CLASS).stream()
                 .map(ClassNode.class::cast)
                 .map(ClassNode::getTestCases)
                 .flatMap(Collection::stream)
-                .map(TestCase::getResult)
                 .toList();
+        assertThat(tests)
+                .filteredOn(test -> test.getResult() == TestResult.FAILED)
+                .extracting(TestCase::getDescription)
+                .contains("Method is not public", "No arguments were provided", "No suitable constructor was found");
+        var results = tests.stream().map(TestCase::getResult).toList();
         assertThat(results).filteredOn(TestResult.PASSED::equals).hasSize(18);
-        assertThat(results).filteredOn(TestResult.FAILED::equals).hasSize(2);
-        assertThat(results).filteredOn(TestResult.SKIPPED::equals).hasSize(8);
+        assertThat(results).filteredOn(TestResult.FAILED::equals).hasSize(5);
+        assertThat(results).filteredOn(TestResult.SKIPPED::equals).hasSize(5);
     }
 
     @Test
