@@ -18,6 +18,7 @@ import java.util.Collection;
 import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.stream.Collectors;
+import org.assertj.core.groups.Tuple;
 import org.junit.jupiter.api.Test;
 import org.junitpioneer.jupiter.Issue;
 
@@ -70,6 +71,30 @@ class NunitParserTest extends AbstractParserTest {
                 .flatMap(Collection::stream)
                 .collect(Collectors.toMap(TestCase::getTestName, TestCase::getClassName));
         assertThat(classNamesByTest).containsOnly(Map.entry("Calc.Add(1,2)", "Add"), Map.entry("Calc.Divide", "Calc"));
+    }
+
+    @Test
+    @Issue("https://github.com/jenkinsci/coverage-model/issues/426")
+    void shouldReadLegacyNunitStatusesWithoutResult() {
+        var xml = """
+                <test-results><test-suite name="Fixture"><results>
+                  <test-case name="passes" executed="true" success="true" />
+                  <test-case name="fails" executed="TRUE" success="false" />
+                  <test-case name="ignored" executed="False" />
+                  <test-case name="incomplete" executed="True" />
+                  <test-case name="unknown" executed="unknown" success="True" />
+                </results></test-suite></test-results>
+                """;
+        var tree = new NunitParser().parse(new StringReader(xml), "nunit-legacy.xml", getLog());
+        var tests = ((ClassNode) tree.getAll(Metric.CLASS).getFirst()).getTestCases();
+        assertThat(tests)
+                .extracting(TestCase::getTestName, TestCase::getResult)
+                .containsExactlyInAnyOrder(
+                        Tuple.tuple("passes", TestResult.PASSED),
+                        Tuple.tuple("fails", TestResult.FAILED),
+                        Tuple.tuple("ignored", TestResult.SKIPPED),
+                        Tuple.tuple("incomplete", TestResult.SKIPPED),
+                        Tuple.tuple("unknown", TestResult.SKIPPED));
     }
 
     @Override
