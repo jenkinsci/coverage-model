@@ -241,7 +241,7 @@ class StrykerParserTest extends AbstractParserTest {
         assertThat(tree.getChildren()).extracting(Node::getName).containsExactly("-");
 
         var file = findFile(tree, "index.js");
-        assertThat(file.getRelativePath()).isEqualTo("index.js");
+        assertThat(file).hasName("index.js").hasRelativePath("index.js");
         assertThat(file.getMutations())
                 .hasSize(1)
                 .first()
