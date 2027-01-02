@@ -4,6 +4,7 @@ import edu.hm.hafner.coverage.ModuleNode;
 import edu.hm.hafner.coverage.TestCase;
 import edu.hm.hafner.coverage.TestCase.TestCaseBuilder;
 import java.io.Serial;
+import java.util.regex.Pattern;
 import javax.xml.namespace.QName;
 import javax.xml.stream.XMLEventReader;
 import javax.xml.stream.XMLStreamException;
@@ -27,6 +28,8 @@ public class NunitParser extends AbstractTestParser {
     private static final QName RESULT = new QName("result");
     private static final QName EXECUTED = new QName("executed");
     private static final QName SUCCESS_ATTRIBUTE = new QName("success");
+    private static final Pattern TRUE = Pattern.compile("true", Pattern.CASE_INSENSITIVE);
+    private static final Pattern FALSE = Pattern.compile("false", Pattern.CASE_INSENSITIVE);
     private static final String PASSED = "Passed";
     private static final String FAILED = "Failed";
     private static final String SKIPPED = "Skipped";
@@ -99,11 +102,11 @@ public class NunitParser extends AbstractTestParser {
     private String readLegacyStatus(final StartElement testCaseElement) {
         var executed = getOptionalValueOf(testCaseElement, EXECUTED).orElse("");
         var success = getOptionalValueOf(testCaseElement, SUCCESS_ATTRIBUTE).orElse("");
-        if ("true".equalsIgnoreCase(executed)) {
-            if ("true".equalsIgnoreCase(success)) {
+        if (TRUE.matcher(executed).matches()) {
+            if (TRUE.matcher(success).matches()) {
                 return SUCCESS;
             }
-            if ("false".equalsIgnoreCase(success)) {
+            if (FALSE.matcher(success).matches()) {
                 return FAILURE_RESULT;
             }
         }
