@@ -56,7 +56,8 @@ public class NunitParser extends AbstractTestParser {
             throws XMLStreamException {
         var builder = new TestCaseBuilder();
 
-        builder.withTestName(getOptionalValueOf(testCaseElement, NAME).orElse(createId()));
+        var testName = getOptionalValueOf(testCaseElement, NAME).orElse(createId());
+        builder.withTestName(testName);
 
         readStatus(testCaseElement, builder);
 
@@ -67,7 +68,8 @@ public class NunitParser extends AbstractTestParser {
                 readFailure(reader, builder);
             } else if (event.isEndElement()
                     && TEST_CASE.equals(event.asEndElement().getName())) {
-                var className = getOptionalValueOf(testCaseElement, CLASS_NAME).orElse(suiteName);
+                var className = getOptionalValueOf(testCaseElement, CLASS_NAME)
+                        .orElseGet(() -> resolveClassName(testName, suiteName));
                 builder.withClassName(className);
                 var packageNode = root.findOrCreatePackageNode(EMPTY);
                 var classNode = packageNode.findOrCreateClassNode(className);
@@ -76,6 +78,22 @@ public class NunitParser extends AbstractTestParser {
             }
         }
         throw createEofException(fileName);
+    }
+
+    private String resolveClassName(final String testName, final String suiteName) {
+        if (testName == null || testName.isBlank()) {
+            return suiteName;
+        }
+
+        int parenIndex = testName.indexOf('(');
+        String qualifiedName = parenIndex >= 0 ? testName.substring(0, parenIndex) : testName;
+        int lastDot = qualifiedName.lastIndexOf('.');
+
+        if (lastDot <= 0) {
+            return suiteName;
+        }
+
+        return qualifiedName.substring(0, lastDot);
     }
 
     private void readStatus(final StartElement testCaseElement, final TestCaseBuilder builder) {

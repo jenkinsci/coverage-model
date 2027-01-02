@@ -62,7 +62,7 @@ class NunitParserTest extends AbstractParserTest {
                 .map(ClassNode::getTestCases)
                 .flatMap(Collection::stream)
                 .collect(Collectors.toMap(TestCase::getTestName, TestCase::getClassName));
-        assertThat(classNamesByTest).containsOnly(Map.entry("Calc.Add(1,2)", "Add"), Map.entry("Calc.Divide", "Calc"));
+        assertThat(classNamesByTest).containsOnly(Map.entry("Calc.Add(1,2)", "Calc"), Map.entry("Calc.Divide", "Calc"));
     }
 
     @Override
@@ -90,7 +90,7 @@ class NunitParserTest extends AbstractParserTest {
     void shouldReadReportInV2Format() {
         var tree = readNunitReport("nunit2-format.xml");
         assertThat(getPackage(tree)).hasName("-");
-        assertThat(getFirstClass(tree)).hasName("MockTestFixture");
+        assertThat(getFirstClass(tree)).hasName("NUnit.Tests.Assemblies.MockTestFixture");
         assertThat(getFirstTest(tree).getDescription()).contains("Intentional failure");
 
         assertThat(tree.aggregateValues()).contains(new Value(Metric.TESTS, 28));
