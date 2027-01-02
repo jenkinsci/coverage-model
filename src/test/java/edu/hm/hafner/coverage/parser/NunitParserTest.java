@@ -32,9 +32,14 @@ class NunitParserTest extends AbstractParserTest {
                 """;
         var tree = new NunitParser().parse(new StringReader(xml), "nunit2.xml", getLog());
         var tests = ((ClassNode) tree.getAll(Metric.CLASS).getFirst()).getTestCases();
-        assertThat(tests.stream().map(TestCase::getResult).toList())
+        assertThat(tests)
+                .extracting(TestCase::getTestName, TestCase::getResult)
                 .containsExactlyInAnyOrder(
-                        TestResult.PASSED, TestResult.FAILED, TestResult.FAILED, TestResult.SKIPPED, TestResult.FAILED);
+                        tuple("passes", TestResult.PASSED),
+                        tuple("fails", TestResult.FAILED),
+                        tuple("errors", TestResult.FAILED),
+                        tuple("ignored", TestResult.SKIPPED),
+                        tuple("broken", TestResult.FAILED));
     }
 
     @Override
@@ -66,12 +71,16 @@ class NunitParserTest extends AbstractParserTest {
         assertThat(getFirstTest(tree).getDescription()).contains("Intentional failure");
 
         assertThat(tree.aggregateValues()).contains(new Value(Metric.TESTS, 28));
-        var results = tree.getAll(Metric.CLASS).stream()
+        var tests = tree.getAll(Metric.CLASS).stream()
                 .map(ClassNode.class::cast)
                 .map(ClassNode::getTestCases)
                 .flatMap(Collection::stream)
-                .map(TestCase::getResult)
                 .toList();
+        assertThat(tests)
+                .filteredOn(test -> test.getResult() == TestResult.FAILED)
+                .extracting(TestCase::getDescription)
+                .contains("Method is not public", "No arguments were provided", "No suitable constructor was found");
+        var results = tests.stream().map(TestCase::getResult).toList();
         assertThat(results).filteredOn(TestResult.PASSED::equals).hasSize(18);
         assertThat(results).filteredOn(TestResult.FAILED::equals).hasSize(5);
         assertThat(results).filteredOn(TestResult.SKIPPED::equals).hasSize(5);
