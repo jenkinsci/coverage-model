@@ -36,7 +36,7 @@ For each node of the tree, the value of a metric can be computed using one of th
 The aggregated values of two trees can be compared as well, e.g., to compute the change of the maximum
 cyclomatic complexity with respect to a reference build.
 
-Supported metrics are code coverage (line, branch, instruction), mutation coverage (mutation killed rate, test strength), tests (number of tests), and general software metrics (lines of code, non-commenting source statements, cyclomatic complexity, cognitive complexity, NPath-complexity, and class cohesion).
+Supported metrics are code coverage (line, branch, instruction), mutation coverage (mutation killed rate, test strength), tests (number of tests), general software metrics (lines of code, non-commenting source statements, cyclomatic complexity, cognitive complexity, NPath-complexity, and class cohesion), and architecture metrics (afferent and efferent coupling, instability, abstractness, distance from the main sequence, cyclic dependencies, and used dependencies).
 
 The metric `CRAP` (Change Risk Anti-Patterns) shows the risk of changing a method: a complex method without tests has a
 high value. It is computed for all methods with a cyclomatic complexity and line coverage:
@@ -62,5 +62,6 @@ The second part consists of parsers for several report formats:
   - [XUnit](https://xunit.net) test results
 * Software Metrics
   * [PMD software metrics](https://github.com/uhafner/codingstyle-pom/blob/main/pom.xml#L945-L960) via a patched version of [PMD](https://pmd.github.io/)
+  * Architecture metrics of the Archimetrics Maven plugin, which writes its reports in the same format
 
 All source code is licensed under the MIT license. Contributions to this library are welcome, please refer to the separate [CONTRIBUTING](CONTRIBUTING.md) document for details.

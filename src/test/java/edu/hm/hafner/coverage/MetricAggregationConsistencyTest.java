@@ -64,14 +64,23 @@ class MetricAggregationConsistencyTest {
 
     /**
      * The overall value of these metrics is the mean of all values, since these metrics are percentages without the
-     * underlying parts.
+     * underlying parts or architecture metrics whose sum has no meaning.
      *
      * @param metric a metric that uses the mean as the overall value
      */
     @ParameterizedTest(name = "[{index}] {0}")
     @EnumSource(
             value = Metric.class,
-            names = {"COHESION", "WEIGHT_OF_CLASS"},
+            names = {
+                "COHESION",
+                "WEIGHT_OF_CLASS",
+                "AFFERENT_COUPLING",
+                "EFFERENT_COUPLING",
+                "INSTABILITY",
+                "ABSTRACTNESS",
+                "DISTANCE_FROM_MAIN_SEQUENCE",
+                "USED_DEPENDENCIES"
+            },
             mode = Mode.INCLUDE)
     void shouldUseMeanAsOverallValue(final Metric metric) {
         var module = createTree(metric);

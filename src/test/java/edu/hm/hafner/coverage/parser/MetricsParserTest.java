@@ -239,6 +239,116 @@ class MetricsParserTest extends AbstractParserTest {
         assertThat(LOC.getTargetNodes(tree).stream().map(n -> n.getValue(LOC))).hasSize(2);
     }
 
+    /**
+     * Reads a report of the Archimetrics Maven plugin: the module {@code bookshop-orders} of a small demo project with
+     * two packages and seven classes. The report contains the architecture metrics and the metrics that PMD reports as
+     * well (lines of code, statements, cyclomatic and cognitive complexity).
+     */
+    @Test
+    void shouldParseArchitectureMetrics() {
+        var tree = readReport("archimetrics.xml");
+
+        assertThat(tree).hasName("bookshop-orders");
+        assertThat(tree.getAll(PACKAGE)).hasSize(2);
+        assertThat(tree.getAll(FILE)).hasSize(7);
+        assertThat(tree.getAll(CLASS)).hasSize(7);
+        assertThat(tree.getAll(METHOD)).hasSize(22);
+
+        // the dependency counts of the module are stored directly below <metrics>: these elements are skipped
+        assertThat(tree).hasNoValues();
+        assertThat(tree)
+                .hasOnlyMetrics(
+                        LOC,
+                        NCSS,
+                        CYCLOMATIC_COMPLEXITY,
+                        COGNITIVE_COMPLEXITY,
+                        AFFERENT_COUPLING,
+                        EFFERENT_COUPLING,
+                        INSTABILITY,
+                        ABSTRACTNESS,
+                        DISTANCE_FROM_MAIN_SEQUENCE,
+                        CYCLIC_DEPENDENCIES,
+                        USED_DEPENDENCIES);
+
+        assertThat(tree.findPackage("demo.bookshop.orders")).hasValueSatisfying(this::verifyOrdersPackage);
+        assertThat(tree.findPackage("demo.bookshop.orders.pricing")).hasValueSatisfying(this::verifyPricingPackage);
+
+        // two dependencies of Order lead back to it: its customer and its lines
+        assertThat(tree.findClass("demo.bookshop.orders.Order"))
+                .hasValueSatisfying(order -> assertThat(order)
+                        .hasOnlyValues(
+                                new Value(AFFERENT_COUPLING, 7),
+                                new Value(EFFERENT_COUPLING, 3),
+                                new Value(CYCLIC_DEPENDENCIES, 2),
+                                new Value(USED_DEPENDENCIES, 1),
+                                new Value(LOC, 30),
+                                new Value(NCSS, 17)));
+
+        // package metrics: the overall value of the module is the mean of the values of the two packages
+        assertThat(tree.getValue(INSTABILITY)).contains(new Value(INSTABILITY, 9429, 20_000));
+        assertThat(tree.getValue(ABSTRACTNESS)).contains(new Value(ABSTRACTNESS, 1, 8));
+        assertThat(tree.getValue(DISTANCE_FROM_MAIN_SEQUENCE))
+                .contains(new Value(DISTANCE_FROM_MAIN_SEQUENCE, 9071, 20_000));
+        assertThat(tree.getValue(INSTABILITY, MetricAggregation.MAXIMUM)).contains(new Value(INSTABILITY, 4, 5));
+
+        // coupling is reported for packages and classes: the overall value of the module is the mean of the classes
+        assertThat(tree.getValue(AFFERENT_COUPLING)).contains(new Value(AFFERENT_COUPLING, 23, 7));
+        assertThat(tree.getValue(AFFERENT_COUPLING, MetricAggregation.MAXIMUM))
+                .contains(new Value(AFFERENT_COUPLING, 7));
+        assertThat(tree.getValue(EFFERENT_COUPLING)).contains(new Value(EFFERENT_COUPLING, 25, 7));
+        assertThat(tree.getValue(EFFERENT_COUPLING, MetricAggregation.MAXIMUM))
+                .contains(new Value(EFFERENT_COUPLING, 8));
+
+        // used dependencies: the overall value of the module is the mean of the classes
+        assertThat(tree.getValue(USED_DEPENDENCIES)).contains(new Value(USED_DEPENDENCIES, 4, 7));
+
+        // cyclic dependencies: the overall value of the module is the sum of the classes
+        assertThat(tree.getValue(CYCLIC_DEPENDENCIES)).contains(new Value(CYCLIC_DEPENDENCIES, 4));
+        assertThat(tree.getValue(CYCLIC_DEPENDENCIES, MetricAggregation.MAXIMUM))
+                .contains(new Value(CYCLIC_DEPENDENCIES, 2));
+
+        // the metrics that are also part of the PMD reports are aggregated as before
+        assertThat(tree.aggregateValues())
+                .contains(
+                        new Value(LOC, 168),
+                        new Value(NCSS, 98),
+                        new Value(CYCLOMATIC_COMPLEXITY, 38),
+                        new Value(COGNITIVE_COMPLEXITY, 19));
+        assertThat(tree.getValue(CYCLOMATIC_COMPLEXITY, MetricAggregation.MAXIMUM))
+                .contains(new Value(CYCLOMATIC_COMPLEXITY, 11));
+    }
+
+    private void verifyOrdersPackage(final Node orders) {
+        assertThat(orders)
+                .hasValueMetrics(
+                        AFFERENT_COUPLING, EFFERENT_COUPLING, INSTABILITY, ABSTRACTNESS, DISTANCE_FROM_MAIN_SEQUENCE);
+        // a package uses its own values, even if its classes provide values for the same metric
+        assertThat(orders.getValue(AFFERENT_COUPLING)).contains(new Value(AFFERENT_COUPLING, 6));
+        assertThat(orders.getValue(EFFERENT_COUPLING)).contains(new Value(EFFERENT_COUPLING, 1));
+        assertThat(orders.getValue(INSTABILITY)).contains(new Value(INSTABILITY, 1429, 10_000));
+        assertThat(orders.getValue(ABSTRACTNESS)).contains(new Value(ABSTRACTNESS, 0));
+        assertThat(orders.getValue(DISTANCE_FROM_MAIN_SEQUENCE))
+                .contains(new Value(DISTANCE_FROM_MAIN_SEQUENCE, 8571, 10_000));
+        // class metrics are derived from the three classes of the package
+        assertThat(orders.getValue(CYCLIC_DEPENDENCIES)).contains(new Value(CYCLIC_DEPENDENCIES, 4));
+        assertThat(orders.getValue(USED_DEPENDENCIES)).contains(new Value(USED_DEPENDENCIES, 2, 3));
+        assertThat(orders.getValue(LOC)).contains(new Value(LOC, 91));
+    }
+
+    private void verifyPricingPackage(final Node pricing) {
+        assertThat(pricing.getValue(INSTABILITY)).hasValueSatisfying(value -> {
+            assertThat(value).isEqualTo(new Value(INSTABILITY, 4, 5));
+            assertThat(value.asDouble()).isEqualTo(0.8);
+            assertThat(value.asText(Locale.ENGLISH)).isEqualTo("80.00%");
+        });
+        assertThat(pricing.getValue(ABSTRACTNESS)).contains(new Value(ABSTRACTNESS, 1, 4));
+        assertThat(pricing.getValue(DISTANCE_FROM_MAIN_SEQUENCE))
+                .hasValueSatisfying(
+                        value -> assertThat(value.asText(Locale.ENGLISH)).isEqualTo("5.00%"));
+        assertThat(pricing.getValue(CYCLIC_DEPENDENCIES)).contains(new Value(CYCLIC_DEPENDENCIES, 0));
+        assertThat(pricing.getValue(CYCLOMATIC_COMPLEXITY)).contains(new Value(CYCLOMATIC_COMPLEXITY, 20));
+    }
+
     @Test
     void shouldFailWhenParsingInvalidFiles() {
         assertThatExceptionOfType(ParsingException.class).isThrownBy(() -> readReport("/design.puml"));
