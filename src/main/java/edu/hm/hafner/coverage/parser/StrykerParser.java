@@ -166,7 +166,7 @@ public class StrykerParser extends CoverageParser {
 
     private static String getPackageName(final String relativePath) {
         var packagePath = StringUtils.substringBeforeLast(relativePath, "/");
-        if (StringUtils.isBlank(packagePath)) {
+        if (!relativePath.contains("/") || StringUtils.isBlank(packagePath)) {
             return EMPTY;
         }
         return packagePath.replace('/', '.');

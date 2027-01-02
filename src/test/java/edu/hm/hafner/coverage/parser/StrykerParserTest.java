@@ -235,6 +235,21 @@ class StrykerParserTest extends AbstractParserTest {
     }
 
     @Test
+    void shouldAssignFileInRootFolderToEmptyPackage() {
+        var tree = readReport("mutation-report-root-file.json");
+
+        assertThat(tree.getChildren()).extracting(Node::getName).containsExactly("-");
+
+        var file = findFile(tree, "index.js");
+        assertThat(file).hasName("index.js").hasRelativePath("index.js");
+        assertThat(file.getMutations())
+                .hasSize(1)
+                .first()
+                .extracting(Mutation::getMutatedClass)
+                .isEqualTo("index");
+    }
+
+    @Test
     void shouldAssignNonEmptyPackageNodeWhenFileKeyIsRootSlash() {
         var tree = readReport("mutation-report.json");
 
