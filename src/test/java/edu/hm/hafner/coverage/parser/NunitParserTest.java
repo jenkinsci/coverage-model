@@ -17,8 +17,8 @@ import java.io.StringReader;
 import java.util.Collection;
 import java.util.Map;
 import java.util.NoSuchElementException;
-import org.assertj.core.groups.Tuple;
 import java.util.stream.Collectors;
+import org.assertj.core.groups.Tuple;
 import org.junit.jupiter.api.Test;
 import org.junitpioneer.jupiter.Issue;
 
